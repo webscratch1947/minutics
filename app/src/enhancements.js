@@ -8112,6 +8112,12 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
 
   /* Mirror the focus timer natively so the accessibility service can guard
      social apps even while the WebView is in the background. */
+  /* Native "Stop the focus timer" calls this in the background WebView. */
+  window.__ltStopFocusMusic = function () {
+    try { if (_focusInterval) { clearInterval(_focusInterval); _focusInterval = null; } } catch (e) {}
+    try { stopPianoMusic(); } catch (e) {}
+  };
+
   function syncFocusNative(st) {
     try {
       var b = window.AndroidBridge;
