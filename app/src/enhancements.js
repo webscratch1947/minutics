@@ -8164,6 +8164,14 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
             '</button>' +
           '</div>' +
           (musicOn ? volSliderHtml(volume) : '') +
+        /* Native-only test button so the blocking popup can be verified on a
+           real device without waiting for a social app to come foreground. */
+        (window.AndroidBridge && typeof window.AndroidBridge.showFocusTest === "function"
+          ? '<div style="margin-top:14px;text-align:center;">' +
+              '<button type="button" class="lt-tool-secondary" data-lt-focus-test ' +
+                'style="font-size:12px;opacity:.75;">Test blocking popup</button>' +
+            '</div>'
+          : '') +
         '</div>' +
       '</div>';
 
@@ -8227,7 +8235,14 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
       renderFocusMode();
     });
 
-    /* ── Music toggle (play/pause independently of timer) ── */
+    var focusTestBtn = activeOverlay.querySelector("[data-lt-focus-test]");
+  if (focusTestBtn) {
+    focusTestBtn.addEventListener("click", function () {
+      try { window.AndroidBridge.showFocusTest(); } catch (e) {}
+    });
+  }
+
+  /* ── Music toggle (play/pause independently of timer) ── */
     var musicToggle = activeOverlay.querySelector("[data-lt-focus-music-toggle]");
     if (musicToggle) {
       musicToggle.addEventListener("click", function () {
