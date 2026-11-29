@@ -96,6 +96,8 @@ if (target === "piapp") {
   copy(join(projectRoot, 'video', 'accessibility-disclosure.mp4'), join(outDir, 'video', 'accessibility-disclosure.mp4'));
   // Foreground service permission demo video for Play Console
   copy(join(projectRoot, 'video', 'foreground-service.mp4'), join(outDir, 'video', 'foreground-service.mp4'));
+  // Company ownership declaration PDF
+  copy(join(projectRoot, 'legal', 'Minutics_Product_Ownership_Declaration_Final.pdf'), join(outDir, 'legal', 'Minutics_Product_Ownership_Declaration_Final.pdf'));
   // Self-hosted Google Fonts for the marketing site (referenced as /fonts/...)
   copyDir(join(projectRoot, 'fonts'), join(outDir, 'fonts'));
   // Real app screenshots referenced by the Screens showcase section

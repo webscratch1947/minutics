@@ -167,7 +167,7 @@
       "destination": "/privacypolicy/index.html"
     },
     {
-      "source": "/((?!api/|video/|privacypolicy|deleteaccount|termsandcondition).*)",
+      "source": "/((?!api/|video/|legal/|privacypolicy|deleteaccount|termsandcondition).*)",
       "destination": "/index.html"
     }
   ]
