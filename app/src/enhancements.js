@@ -3331,6 +3331,7 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
   var overlayHistoryPushed = false;
 
   function closeOverlay(fromPopstateOrReopen) {
+    setDoomToolOpenNative(false);
     /* Clear the alert→tool deep-link markers on ANY close so the 600ms
        watchOverlayOpenTool tick can't re-open the tool ~1s after Back. */
     try {
@@ -8437,7 +8438,15 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
     return null;
   }
 
+  function setDoomToolOpenNative(open) {
+    try {
+      var b = window.AndroidBridge;
+      if (b && typeof b.setDoomToolOpen === "function") b.setDoomToolOpen(!!open);
+    } catch (e) {}
+  }
+
   function renderDoomScroll() {
+    setDoomToolOpenNative(true);
     var native = false;
     try { native = !!(window.AndroidBridge && window.AndroidBridge.getDoomScrollStats); } catch (e) {}
     var span = _doomMode === "week" ? 7 : 1;
