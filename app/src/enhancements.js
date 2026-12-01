@@ -3190,6 +3190,10 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
       grid.appendChild(makeTile("bucketlist",   "\uD83C\uDF1F", "Bucket List",    "Your dreams and goals — check them off for life.",   "#F5F3FF", "#6D28D9", false, "productivity"));
       grid.appendChild(makeTile("sixjars",     "\uD83E\uDEB4", "6 Jars",         "Split your salary into 6 purposeful money jars.",    "#F0FDF4", "#166534", false, "finance", "assets/icons/jar-savings.png"));
     }
+    /* ADDITIVE: six psychology-based productivity formulas (always re-applied) */
+    if (!grid.querySelector('[data-lifetime-tool="formulas"]')) {
+      grid.appendChild(makeTile("formulas",   "\uD83E\uDDE0", "Focus Formulas",    "Switch Tax, Hemingway, Parkinson, Buffett, Ultradian, 10-10-10.", "#EEF2FF", "#4F46E5", false, "productivity"));
+    }
     hideNativeScreenTime();
     ensureLifeHubSearch(grid);
   }
@@ -6320,6 +6324,7 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
     if (tool === "achievements") openOverlay(renderAchievements);
     if (tool === "bucketlist")   openOverlay(renderBucketList);
     if (tool === "sixjars")   openOverlay(renderSixJars);
+    if (tool === "formulas")  openOverlay(renderFormulas);
   }, true);
 
   /* ── Upgrade prompt (shown when a free-plan user hits a gated feature) ── */
@@ -8981,11 +8986,12 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
     }
 
     window.__ltOpenTool = function (t) {
-      if (t !== "wastebudget" && t !== "focus") return false;
+      if (t !== "wastebudget" && t !== "focus" && t !== "formulas") return false;
       try {
         localStorage.setItem(KEY, t);
         localStorage.setItem(AT_KEY, String(Date.now()));
       } catch (e) {}
+      if (t === "formulas") { try { openOverlay(renderFormulas); } catch (e) {} return true; }
       return t === "focus" ? openFocusToolFromAlert() : openBudgetTool();
     };
 
@@ -10696,7 +10702,26 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
     try { fn(); } catch (e) { if (window.console) console.error("[minutics enhancements]", fn.name || "step", e); }
   }
 
+
+  /* ADDITIVE: inject the Focus Formulas tile (mountLifeHubTools is not
+     invoked by this app version, so add ours independently). */
+  function addFormulasTile() {
+    try {
+      if (activeOverlay) return;
+      var grid = findTileGrid();
+      if (!grid) {
+        var anyTile = document.querySelector('[data-lifetime-tool]');
+        grid = anyTile ? anyTile.parentElement : null;
+      }
+      if (!grid) return;
+      if (grid.querySelector('[data-lifetime-tool="formulas"]')) return;
+      grid.appendChild(makeTile("formulas", "\uD83E\uDDE0", "Focus Formulas",
+        "Switch Tax, Hemingway, Parkinson, Buffett, Ultradian, 10-10-10.",
+        "#EEF2FF", "#4F46E5", false, "productivity"));
+    } catch (e) {}
+  }
   function runEnhancements(structural) {
+    addFormulasTile();
     /* structural === false means this pass was triggered by pure TEXT
        re-renders (the 1s nav clock, elapsed counters) — the full-DOM text
        normalizers below only matter when real ELEMENTS mount (new rows,
@@ -11205,5 +11230,199 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
       if (!activeOverlay) runEnhancements(false);
     }, 3000);
   });
+
+
+/* ──────────────────────────────────────────────────────────────────────────
+   FOCUS FORMULAS (ADDITIVE - nothing existing is removed or changed)
+   Six productivity + behavioral-psychology features, separate storage key.
+   ────────────────────────────────────────────────────────────────────────── */
+var FORMULAS_KEY = "lt_formulas_v1";
+function readFormulas() { try { return readJson(FORMULAS_KEY, {}) || {}; } catch (e) { return {}; } }
+function writeFormulas(patch) {
+  try { var d = readFormulas(); for (var k in patch) d[k] = patch[k]; writeJson(FORMULAS_KEY, d); } catch (e) {}
+}
+function formulasHourlyRate() { var tv = getTimeValue() || {}; return (Number(tv.perMinute) || 0) * 60; }
+function formulasMoney(n) {
+  var c = getCurrency(); var num = Number(n) || 0;
+  return c.symbol + (Math.round(num * 100) / 100).toFixed(2);
+}
+function formulasTodayKey() { return localDayKey ? localDayKey() : new Date().toISOString().slice(0, 10); }
+
+/* 1. Switch Tax (attention residue ~23m15s per switch) */
+var SWITCH_RESIDUE_MIN = 23 + 15 / 60;
+function formulasLogSwitch() {
+  var d = readFormulas();
+  var day = formulasTodayKey();
+  var sw = d.switchTax || {};
+  if (sw.day !== day) sw = { day: day, count: 0, total: sw.total || 0 };
+  sw.count = (sw.count || 0) + 1;
+  sw.total = (sw.total || 0) + 1;
+  writeFormulas({ switchTax: sw });
+}
+function formulasResetSwitch() { var sw = (readFormulas().switchTax) || {}; writeFormulas({ switchTax: { day: formulasTodayKey(), count: 0, total: sw.total || 0 } }); }
+
+/* 3. Saved Life Bank + 20% shrink */
+function formulasBankedMinutes() { return (readFormulas().savedLifeBank || {}).minutes || 0; }
+function formulasShrink(originalMinutes, actualMinutes) {
+  var orig = Number(originalMinutes) || 0;
+  var act = Number(actualMinutes) || 0;
+  var saved = Math.max(0, orig - act);
+  var bank = (readFormulas().savedLifeBank || {});
+  bank.minutes = (bank.minutes || 0) + saved;
+  writeFormulas({ savedLifeBank: bank });
+  return saved;
+}
+
+function renderFormulas() {
+  var d = readFormulas();
+  var cur = getCurrency();
+  var hourly = formulasHourlyRate();
+  /* Switch Tax */
+  var sw = d.switchTax || {}; var swCount = sw.count || 0;
+  var lostMin = swCount * SWITCH_RESIDUE_MIN;
+  var lostMoney = (lostMin / 60) * hourly;
+  /* Hemingway Bridge */
+  var hb = d.hemingway || {};
+  /* Parkinson */
+  var banked = (d.savedLifeBank || {}).minutes || 0;
+  /* Buffett */
+  var buff = d.buffett || { top5: [], avoid: [] };
+  /* Ultradian */
+  var ultra = d.ultradian || {};
+  var remain = ultra.endsAt ? Math.max(0, Math.round((ultra.endsAt - Date.now()) / 1000)) : 0;
+  function fmtU(s) { var m = Math.floor(s / 60), sec = s % 60; return (m < 10 ? '0' : '') + m + ':' + (sec < 10 ? '0' : '') + sec; }
+  /* 10-10-10 */
+  var filter = d.filter || {};
+
+  var html =
+    '<div class="lt-tool-shell">' +
+      toolHeader('Focus Formulas', 'Six psychology-based productivity tools.') +
+
+      /* ── 1. Switch Tax ── */
+      '<div class="lt-tool-card" style="margin-bottom:14px;">' +
+        '<p class="lt-card-title">Switch Tax</p>' +
+        '<p class="lt-card-subtitle">Each task switch loses ~23m 15s of deep focus. Converted to value.</p>' +
+        '<p style="font-size:22px;font-weight:900;margin:8px 0 2px;">' + swCount + ' switches today</p>' +
+        '<p style="font-size:13px;color:#6B7280;margin:0 0 10px;">' + Math.round(lostMin) + ' min lost · ' + formulasMoney(lostMoney) + ' wasted</p>' +
+        '<div class="lt-form-actions" style="gap:8px;">' +
+          '<button class="lt-tool-primary" data-f-switch type="button">+ Log a switch</button>' +
+          '<button class="lt-tool-secondary" data-f-switch-reset type="button">Reset today</button>' +
+        '</div>' +
+        (hourly <= 0 ? '<p style="font-size:11px;color:#9CA3AF;margin:8px 0 0;">Set salary in Time Value Calculator to see value lost.</p>' : '') +
+      '</div>' +
+
+      /* ── 2. Hemingway Bridge ── */
+      '<div class="lt-tool-card" style="margin-bottom:14px;">' +
+        '<p class="lt-card-title">Hemingway Bridge</p>' +
+        '<p class="lt-card-subtitle">Stop mid-thought. Note the exact 2-minute step to restart tomorrow.</p>' +
+        (hb.trigger ? '<div style="background:#F0F7F2;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13px;">' +
+            '<b>Restart tomorrow with this 2-minute step:</b><br>' + escapeHtml(hb.trigger) + '</div>' : '') +
+        '<textarea class="lt-input" data-f-hemingway placeholder="e.g. Open the doc and type the next sentence." style="width:100%;min-height:64px;border:1px solid #E5E7EB;border-radius:10px;padding:10px;font-family:inherit;">' + escapeHtml(hb.trigger || '') + '</textarea>' +
+        '<button class="lt-tool-primary" data-f-hemingway-save type="button" style="margin-top:8px;">Save restart step</button>' +
+      '</div>' +
+
+      /* ── 3. Parkinson 20% + Saved Life Bank ── */
+      '<div class="lt-tool-card" style="margin-bottom:14px;">' +
+        '<p class="lt-card-title">Parkinson 20% Challenge</p>' +
+        '<p class="lt-card-subtitle">Work expands to fill time. Shrink a task by 20% and bank the saved minutes.</p>' +
+        '<div class="lt-form-grid" style="margin-top:8px;">' +
+          '<div class="lt-field"><label>Planned minutes</label><input class="lt-input" type="number" data-f-orig value="60" min="1"></div>' +
+          '<div class="lt-field"><label>Actual minutes</label><input class="lt-input" type="number" data-f-actual value="48" min="0"></div>' +
+        '</div>' +
+        '<button class="lt-tool-primary" data-f-shrink type="button" style="margin-top:8px;">Apply 20% shrink &amp; bank saved time</button>' +
+        '<p style="font-size:13px;color:#059669;font-weight:800;margin:10px 0 0;">Saved Life Bank: ' + banked + ' min (' + Math.round(banked / 60 * 100) / 100 + ' hrs)</p>' +
+      '</div>' +
+
+      /* ── 4. Buffett 5/25 Avoid-at-all-Costs Lock ── */
+      '<div class="lt-tool-card" style="margin-bottom:14px;">' +
+        '<p class="lt-card-title">Buffett 5/25 Lock</p>' +
+        '<p class="lt-card-subtitle">Pick 5 top priorities. The rest are treated as dangerous distractions, locked until your top 5 clear.</p>' +
+        '<textarea class="lt-input" data-f-top5 placeholder="One priority per line (5 max)" style="width:100%;min-height:80px;border:1px solid #E5E7EB;border-radius:10px;padding:10px;font-family:inherit;">' + escapeHtml((buff.top5 || []).join('\n')) + '</textarea>' +
+        '<textarea class="lt-input" data-f-avoid placeholder="Avoid-at-all-costs list (one per line)" style="width:100%;min-height:60px;border:1px solid #E5E7EB;border-radius:10px;padding:10px;margin-top:8px;font-family:inherit;">' + escapeHtml((buff.avoid || []).join('\n')) + '</textarea>' +
+        '<button class="lt-tool-primary" data-f-buffett-save type="button" style="margin-top:8px;">Save</button>' +
+      '</div>' +
+
+      /* ── 5. Ultradian 90/20 Bio-Flow ── */
+      '<div class="lt-tool-card" style="margin-bottom:14px;">' +
+        '<p class="lt-card-title">Ultradian 90/20 Bio-Flow</p>' +
+        '<p class="lt-card-subtitle">90 min deep work + 20 min recovery, matching natural rhythm (not arbitrary 25-min).</p>' +
+        '<p data-f-ultra-clock style="font-size:34px;font-weight:900;font-variant-numeric:tabular-nums;margin:8px 0;">' + (ultra.endsAt ? fmtU(remain) : '90:00') + '</p>' +
+        '<p data-f-ultra-phase style="font-size:12px;color:#6B7280;margin:0 0 10px;">' + (ultra.endsAt ? (ultra.phase === 'recovery' ? 'Recovery - rest your eyes' : 'Deep work') : 'Ready') + '</p>' +
+        '<div class="lt-form-actions" style="gap:8px;">' +
+          '<button class="lt-tool-primary" data-f-ultra-start type="button">Start 90/20</button>' +
+          '<button class="lt-tool-secondary" data-f-ultra-stop type="button">Stop</button>' +
+        '</div>' +
+      '</div>' +
+
+      /* ── 6. 10-10-10 Impulse Pause ── */
+      '<div class="lt-tool-card" style="margin-bottom:14px;">' +
+        '<p class="lt-card-title">10-10-10 Impulse Pause</p>' +
+        '<p class="lt-card-subtitle">Before spending, ask: how will I feel in 10 minutes, 10 months, 10 years?</p>' +
+        '<div class="lt-field"><label>What is the spend?</label><input class="lt-input" type="text" data-f-spend placeholder="e.g. ₹2,000 gadget"></div>' +
+        '<div class="lt-form-actions" style="gap:8px;margin-top:8px;">' +
+          '<button class="lt-tool-primary" data-f-filter type="button">Run 10-10-10 check</button>' +
+        '</div>' +
+        (filter.result ? '<div style="background:#FFF7ED;border-radius:12px;padding:10px 12px;margin-top:10px;font-size:13px;">' + escapeHtml(filter.result) + '</div>' : '') +
+      '</div>' +
+
+    '</div>';
+
+  activeOverlay.innerHTML = html;
+  try { activeOverlay.scrollTop = 0; } catch (e) {}
+
+  /* wire */
+  var q = function (sel) { return activeOverlay.querySelector(sel); };
+  if (q('[data-f-switch]')) q('[data-f-switch]').addEventListener('click', function () { formulasLogSwitch(); renderFormulas(); });
+  if (q('[data-f-switch-reset]')) q('[data-f-switch-reset]').addEventListener('click', function () { formulasResetSwitch(); renderFormulas(); });
+  if (q('[data-f-hemingway-save]')) q('[data-f-hemingway-save]').addEventListener('click', function () {
+    var v = (q('[data-f-hemingway]') || {}).value || '';
+    writeFormulas({ hemingway: { trigger: v, date: formulasTodayKey() } });
+    renderFormulas();
+  });
+  if (q('[data-f-shrink]')) q('[data-f-shrink]').addEventListener('click', function () {
+    var orig = Number((q('[data-f-orig]') || {}).value) || 0;
+    var act = Number((q('[data-f-actual]') || {}).value) || 0;
+    formulasShrink(orig, act);
+    renderFormulas();
+  });
+  if (q('[data-f-buffett-save]')) q('[data-f-buffett-save]').addEventListener('click', function () {
+    function lines(sel) { return ((q(sel) || {}).value || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean); }
+    var top5 = lines('[data-f-top5]').slice(0, 5);
+    var avoid = lines('[data-f-avoid]');
+    writeFormulas({ buffett: { top5: top5, avoid: avoid } });
+    renderFormulas();
+  });
+  /* ultradian */
+  var _ultraInterval = null;
+  if (q('[data-f-ultra-start]')) q('[data-f-ultra-start]').addEventListener('click', function () { startUltra('work'); });
+  if (q('[data-f-ultra-stop]')) q('[data-f-ultra-stop]').addEventListener('click', function () { stopUltra(); });
+  function startUltra(phase) {
+    var dur = phase === 'recovery' ? 20 * 60 * 1000 : 90 * 60 * 1000;
+    writeFormulas({ ultradian: { endsAt: Date.now() + dur, phase: phase } });
+    if (_ultraInterval) clearInterval(_ultraInterval);
+    _ultraInterval = setInterval(function () {
+      var st = (readFormulas().ultradian) || {};
+      var clk = activeOverlay.querySelector('[data-f-ultra-clock]');
+      var ph = activeOverlay.querySelector('[data-f-ultra-phase]');
+      if (!st.endsAt) { if (_ultraInterval) clearInterval(_ultraInterval); return; }
+      var r = Math.max(0, Math.round((st.endsAt - Date.now()) / 1000));
+      if (clk) clk.textContent = fmtU(r);
+      if (ph) ph.textContent = st.phase === 'recovery' ? 'Recovery - rest your eyes' : 'Deep work';
+      if (r <= 0) {
+        if (_ultraInterval) clearInterval(_ultraInterval);
+        if (st.phase !== 'recovery') { startUltra('recovery'); ltAlert('Deep work done! Start your 20-minute recovery.'); }
+        else { writeFormulas({ ultradian: {} }); renderFormulas(); ltAlert('Cycle complete!'); }
+      }
+    }, 1000);
+  }
+  function stopUltra() { if (_ultraInterval) clearInterval(_ultraInterval); writeFormulas({ ultradian: {} }); renderFormulas(); }
+  /* 10-10-10 */
+  if (q('[data-f-filter]')) q('[data-f-filter]').addEventListener('click', function () {
+    var spend = ((q('[data-f-spend]') || {}).value || '').trim() || 'this purchase';
+    var result = 'In 10 minutes: will I regret ' + spend + '?\nIn 10 months: will it still be useful?\nIn 10 years: will it matter?';
+    writeFormulas({ filter: { result: result, spend: spend } });
+    renderFormulas();
+  });
+}
 
 })();
