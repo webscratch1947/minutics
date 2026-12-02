@@ -157,7 +157,7 @@ body{
         '<div class="q">'+esc(m.q)+'</div>'+
         '<div class="ctx">'+esc(m.c)+'</div>');
     var first=flip?m.cost:m.keep,second=flip?m.keep:m.cost,html='';
-    [[first,false],[second,true]].forEach(function(p,k){
+    [[first,!flip],[second,flip]].forEach(function(p,k){
       var c=p[0],good=p[1];
       html+='<button class="reply" data-good="'+(good?1:0)+'" data-h="'+c.h+'" data-r="'+c.r+'" data-text="'+esc(c.t)+'">'+
         '<span class="k">'+(k+1)+'</span><span class="label">'+esc(c.t)+'</span>'+
