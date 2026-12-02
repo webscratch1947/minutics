@@ -159,6 +159,22 @@
       "destination": "/termsandcondition/index.html"
     },
     {
+      "source": "/download/games",
+      "destination": "/download/games/index.html"
+    },
+    {
+      "source": "/download/games/",
+      "destination": "/download/games/index.html"
+    },
+    {
+      "source": "/download/work",
+      "destination": "/download/work/index.html"
+    },
+    {
+      "source": "/download/work/",
+      "destination": "/download/work/index.html"
+    },
+    {
       "source": "/download/life",
       "destination": "/download/life/index.html"
     },
