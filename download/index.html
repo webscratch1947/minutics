@@ -45,7 +45,7 @@ body{font-family:Inter,ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
 .reply.primary .k{display:none}
 .salary-row{display:flex;gap:8px;align-items:center}
 .salary-row input{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:12px;padding:13px 14px;font:inherit;font-size:15px;color:var(--ink);background:#fff;outline:none}
-.salary-row input:focus{border-color:var(--em)}
+.salary-row input.small{flex:0 0 68px;width:68px}.salary-row input:focus{border-color:var(--em)}
 .hintline{font-size:11px;color:var(--faint);line-height:1.5;text-align:center}
 .foot{padding:12px 26px 16px;border-top:1px solid var(--line);background:var(--paper);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-shrink:0}
 .foot span{font-size:10.5px;color:var(--faint)}
@@ -123,7 +123,7 @@ body{font-family:Inter,ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
   ];
   var $=function(id){return document.getElementById(id)};
   var thread=$('thread'),replies=$('replies');
-  var salary=0,hourly=0,hrs=0,rs=0,i=0,round=[],locked=false;
+  var salary=0,workDays=22,workHours=8,hourly=0,hrs=0,rs=0,i=0,round=[],locked=false;
   function shuffle(a){a=a.slice();for(var j=a.length-1;j>0;j--){var k=Math.floor(Math.random()*(j+1)),t=a[j];a[j]=a[k];a[k]=t}return a}
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
   function money(n){return '₹'+Math.round(n).toLocaleString('en-IN')}
@@ -137,13 +137,22 @@ body{font-family:Inter,ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
   function intro(){
     bot('<div style="font-size:14px;font-weight:600;margin-bottom:6px">Hey — quick one.</div>'+
       '<div style="font-size:13.5px;color:var(--muted);line-height:1.55">I\'ll show you five random moments from a day. Each has two replies. To price them properly, tell me your monthly income first.</div>');
-    replies.innerHTML='<div class="salary-row"><input id="salary" type="number" inputmode="numeric" min="1" placeholder="Monthly income in ₹"><button class="reply primary" id="set-salary" style="width:auto;padding:13px 18px">Set</button></div>'+
-      '<p class="hintline">We assume 22 working days × 8 hours = 176 paid hours a month. Nothing is stored or sent anywhere.</p>';
+    replies.innerHTML='<div class="salary-row">'+
+      '<input id="salary" type="number" inputmode="numeric" min="1" placeholder="Monthly income ₹">'+
+      '<input id="work-days" class="small" type="number" inputmode="numeric" min="1" max="31" placeholder="Days">'+
+      '<input id="work-hours" class="small" type="number" inputmode="numeric" min="1" max="24" placeholder="Hrs/day">'+
+      '<button class="reply primary" id="set-salary" style="width:auto;padding:13px 16px">Set</button></div>'+
+      '<p class="hintline">Income per month, days worked per month, and hours per workday. Your hourly rate is calculated from those three numbers. Nothing is stored or sent anywhere.</p>';
     $('set-salary').addEventListener('click',function(){
-      var v=Number($('salary').value)||0;if(v<=0){$('salary').focus();return}
-      salary=v;hourly=salary/176;user(money(salary)+' per month');
+      var v=Number($('salary').value)||0;
+      var d=Number($('work-days').value)||22;
+      var h=Number($('work-hours').value)||8;
+      if(v<=0){$('salary').focus();return}
+      d=Math.max(1,Math.min(31,d));h=Math.max(1,Math.min(24,h));
+      salary=v;workDays=d;workHours=h;hourly=salary/(d*h);
+      user(money(salary)+'/month · '+d+' days × '+h+' hrs');
       replies.innerHTML='';
-      bot('<div style="font-size:13.5px;line-height:1.55">Got it. That makes your working time worth <span style="color:var(--em);font-weight:700">'+money(hourly)+' per hour</span>. Every choice below is priced at that rate.</div>');
+      bot('<div style="font-size:13.5px;line-height:1.55">Got it. '+d+' days × '+h+' hours = <b>'+(d*h)+' paid hours</b> a month, so your time is worth <span style="color:var(--em);font-weight:700">'+money(hourly)+' per hour</span>. Every choice below uses that rate.</div>');
       setTimeout(function(){startRound()},550);
     });
   }
@@ -193,13 +202,13 @@ body{font-family:Inter,ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
       '<div class="bar"><i style="width:'+s+'%"></i></div>'+
       '<div class="barlabel"><span>Time kept '+s+'%</span><span>Time spent '+(100-s)+'%</span></div>'+
       '<div class="rstats"><div><b>'+hrs.toFixed(1)+'h</b><span>spent</span></div><div><b>'+money(rs)+'</b><span>value lost</span></div><div><b>'+s+'</b><span>life score</span></div></div>'+
-      '<div class="report-note">Based on '+money(salary)+'/month · '+money(hourly)+'/hour</div></div>';
+      '<div class="report-note">Based on '+money(salary)+'/month · '+workDays+' days × '+workHours+' hrs · '+money(hourly)+'/hour</div></div>';
     bot(html);
     bot('<div style="font-size:13.5px;color:var(--muted)">Share it, or try a different day.</div>');
     replies.innerHTML='<button class="reply primary" id="share">Share my report ↗</button><button class="reply" id="new"><span class="k">↻</span><span class="label">New random round</span></button>';
     $('new').addEventListener('click',function(){clear();intro()});
     $('share').addEventListener('click',function(){
-      var text='My Minutics Life Report: '+s+'/100 ('+g+') — '+hrs.toFixed(1)+'h and '+money(rs)+' given away. Based on '+money(salary)+'/month. Play: minutics.com/download';
+      var text='My Minutics Life Report: '+s+'/100 ('+g+') — '+hrs.toFixed(1)+'h and '+money(rs)+' given away. Based on '+money(salary)+'/month · '+workDays+' days × '+workHours+' hrs. Play: minutics.com/download';
       if(navigator.share){navigator.share({title:'Minutics Life Report',text:text,url:'https://minutics.com/download'}).catch(function(){})}
       else if(navigator.clipboard){navigator.clipboard.writeText(text).then(function(){bot('<div style="font-size:12.5px;color:var(--em)">Report copied — paste it anywhere.</div>')})}
     });
