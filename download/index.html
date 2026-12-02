@@ -44,8 +44,8 @@ body{font-family:Inter,ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
 .reply.primary:hover{background:#2B3B59}
 .reply.primary .k{display:none}
 .salary-row{display:flex;gap:8px;align-items:center}
-.salary-row input{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:12px;padding:13px 14px;font:inherit;font-size:15px;color:var(--ink);background:#fff;outline:none}
-.salary-row input.small{flex:0 0 68px;width:68px}.salary-row input:focus{border-color:var(--em)}
+.salary-row input{flex:1.4;min-width:0;border:1.5px solid var(--line);border-radius:12px;padding:13px 14px;font:inherit;font-size:15px;color:var(--ink);background:#fff;outline:none}
+.salary-row input.small{flex:1 1 78px;width:auto;min-width:70px}.salary-row input:focus{border-color:var(--em)}
 .hintline{font-size:11px;color:var(--faint);line-height:1.5;text-align:center}
 .foot{padding:12px 26px 16px;border-top:1px solid var(--line);background:var(--paper);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-shrink:0}
 .foot span{font-size:10.5px;color:var(--faint)}
@@ -149,18 +149,16 @@ body{font-family:Inter,ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
       var h=Number($('work-hours').value)||8;
       if(v<=0){$('salary').focus();return}
       d=Math.max(1,Math.min(31,d));h=Math.max(1,Math.min(24,h));
-      salary=v;workDays=d;workHours=h;hourly=salary/(d*h);
+      salary=v;workDays=d;workHours=h;hourly=salary/(d*24);
       user(money(salary)+'/month · '+d+' days × '+h+' hrs');
       replies.innerHTML='';
-      bot('<div style="font-size:13.5px;line-height:1.55">Got it. '+d+' days × '+h+' hours = <b>'+(d*h)+' paid hours</b> a month, so your time is worth <span style="color:var(--em);font-weight:700">'+money(hourly)+' per hour</span>. Every choice below uses that rate.</div>');
+      bot('<div style="font-size:13.5px;line-height:1.55">Got it. Your income is spread across <b>'+(d*24)+' hours</b> ('+d+' working days × 24 hours), so every hour of your day is worth <span style="color:var(--em);font-weight:700">'+money(hourly)+' per hour</span>. Every choice below uses that rate.</div>');
       setTimeout(function(){startRound()},550);
     });
   }
   function startRound(){
-    round=shuffle(pool).slice(0,5);i=0;clear();
-    bot('<div style="font-size:13.5px;color:var(--muted)">Five new moments. Ready?</div>');
-    replies.innerHTML='<button class="reply primary" id="go">Start →</button>';
-    $('go').addEventListener('click',function(){replies.innerHTML='';next()});
+    round=shuffle(pool).slice(0,5);i=0;hrs=0;rs=0;locked=false;tally();
+    next();
   }
   function next(){
     locked=false;
@@ -202,13 +200,13 @@ body{font-family:Inter,ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
       '<div class="bar"><i style="width:'+s+'%"></i></div>'+
       '<div class="barlabel"><span>Time kept '+s+'%</span><span>Time spent '+(100-s)+'%</span></div>'+
       '<div class="rstats"><div><b>'+hrs.toFixed(1)+'h</b><span>spent</span></div><div><b>'+money(rs)+'</b><span>value lost</span></div><div><b>'+s+'</b><span>life score</span></div></div>'+
-      '<div class="report-note">Based on '+money(salary)+'/month · '+workDays+' days × '+workHours+' hrs · '+money(hourly)+'/hour</div></div>';
+      '<div class="report-note">Based on '+money(salary)+'/month · '+workDays+' days × 24 hrs · '+money(hourly)+'/hour</div></div>';
     bot(html);
     bot('<div style="font-size:13.5px;color:var(--muted)">Share it, or try a different day.</div>');
     replies.innerHTML='<button class="reply primary" id="share">Share my report ↗</button><button class="reply" id="new"><span class="k">↻</span><span class="label">New random round</span></button>';
     $('new').addEventListener('click',function(){clear();intro()});
     $('share').addEventListener('click',function(){
-      var text='My Minutics Life Report: '+s+'/100 ('+g+') — '+hrs.toFixed(1)+'h and '+money(rs)+' given away. Based on '+money(salary)+'/month · '+workDays+' days × '+workHours+' hrs. Play: minutics.com/download';
+      var text='My Minutics Life Report: '+s+'/100 ('+g+') — '+hrs.toFixed(1)+'h and '+money(rs)+' given away. Based on '+money(salary)+'/month · '+workDays+' days × 24 hrs. Play: minutics.com/download';
       if(navigator.share){navigator.share({title:'Minutics Life Report',text:text,url:'https://minutics.com/download'}).catch(function(){})}
       else if(navigator.clipboard){navigator.clipboard.writeText(text).then(function(){bot('<div style="font-size:12.5px;color:var(--em)">Report copied — paste it anywhere.</div>')})}
     });
