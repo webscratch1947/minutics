@@ -151,6 +151,7 @@ body{
     replies.querySelector('[data-start]').addEventListener('click',function(){clear();next()});
   }
   function next(){
+    locked=false;
     var m=chat[order[i]],flip=Math.random()<.5;
     bot('<div class="stamp">'+esc(m.stamp)+'</div>'+
         '<div class="q">'+esc(m.q)+'</div>'+
