@@ -159,6 +159,22 @@
       "destination": "/termsandcondition/index.html"
     },
     {
+      "source": "/download/life",
+      "destination": "/download/life/index.html"
+    },
+    {
+      "source": "/download/life/",
+      "destination": "/download/life/index.html"
+    },
+    {
+      "source": "/download/jars",
+      "destination": "/download/jars/index.html"
+    },
+    {
+      "source": "/download/jars/",
+      "destination": "/download/jars/index.html"
+    },
+    {
       "source": "/download",
       "destination": "/download/index.html"
     },
