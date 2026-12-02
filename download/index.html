@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Minutics · The 24-Hour Life Budget</title>
+<meta name="description" content="A 60-second arcade test: which life will you choose? See your time stolen in hours and rupees.">
+<style>
+:root{--bg:#070a16;--bg2:#0c1226;--card:#111a33;--line:#243056;--gold:#FDE68A;--em:#34D399;--em2:#059669;--rose:#FB7185;--cyan:#22D3EE;--violet:#A78BFA;--ink:#EAF0FF;--muted:#9AA6C4}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:radial-gradient(1200px 600px at 20% -10%,#16204a 0%,transparent 60%),radial-gradient(900px 500px at 110% 10%,#241349 0%,transparent 55%),var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Inter,sans-serif;overflow-x:hidden;min-height:100vh;position:relative}
+/* animated starfield */
+.stars{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.stars i{position:absolute;width:2px;height:2px;border-radius:50%;background:#cdd9ff;opacity:.0;box-shadow:0 0 6px #9fb8ff;animation:tw var(--d,4s) ease-in-out infinite}
+@keyframes tw{0%,100%{opacity:.05;transform:translateY(0)}50%{opacity:.9;transform:translateY(-6px)}}
+.scan{position:fixed;inset:0;z-index:1;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px);mix-blend-mode:overlay}
+/* neon grid floor */
+.grid{position:fixed;left:0;right:0;bottom:0;height:42vh;z-index:0;pointer-events:none;background:linear-gradient(transparent,rgba(34,211,238,.10) 100%);perspective:520px}
+.grid::before{content:'';position:absolute;inset:auto 0 0 0;height:100%;background-image:linear-gradient(rgba(34,211,238,.35) 1px,transparent 1px),linear-gradient(90deg,rgba(34,211,238,.35) 1px,transparent 1px);background-size:46px 46px;transform:rotateX(72deg);transform-origin:bottom;opacity:.5;animation:grid 5s linear infinite}
+@keyframes grid{to{background-position:0 46px}}
+.wrap{position:relative;z-index:2;max-width:980px;margin:0 auto;padding:22px 18px 60px;min-height:100vh;display:flex;flex-direction:column}
+/* header */
+.top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:26px}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{width:46px;height:46px;border-radius:14px;background:conic-gradient(from 140deg,var(--em),var(--gold),var(--violet),var(--em));display:grid;place-items:center;color:#070a16;font-weight:900;font-size:24px;box-shadow:0 0 24px rgba(52,211,153,.45);animation:spin 8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.brand b{font-weight:900;letter-spacing:.14em;font-size:15px}
+.brand span{display:block;color:var(--muted);font-size:11px;letter-spacing:.08em;margin-top:2px}
+.kpi{display:flex;gap:10px}
+.pill{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:12px;padding:9px 13px;font-size:12px;font-weight:800;color:var(--muted);display:flex;align-items:center;gap:7px}
+.pill b{color:var(--ink)}
+/* panels */
+.screen{flex:1;display:flex;flex-direction:column;justify-content:center}
+.hero{text-align:center}
+.kicker{display:inline-flex;align-items:center;gap:8px;padding:7px 15px;border-radius:999px;background:rgba(34,211,238,.10);border:1px solid rgba(34,211,238,.30);color:var(--cyan);font-size:11px;font-weight:900;letter-spacing:.16em;text-transform:uppercase;margin-bottom:22px}
+.glitch{font-size:clamp(38px,8vw,76px);font-weight:900;line-height:.95;letter-spacing:-.03em;margin-bottom:18px;text-transform:uppercase;background:linear-gradient(180deg,#fff,#b9c6ff);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 24px rgba(120,150,255,.35))}
+.lead{max-width:560px;margin:0 auto 28px;color:var(--muted);font-size:16px;line-height:1.55}
+.lead b{color:var(--ink)}
+.btn{appearance:none;border:none;cursor:pointer;font-weight:900;font-size:16px;border-radius:16px;padding:16px 30px;letter-spacing:.01em;transition:transform .12s ease,box-shadow .12s ease,filter .12s ease}
+.btn:active{transform:translateY(2px) scale(.99)}
+.btn-main{background:linear-gradient(135deg,var(--em),var(--cyan));color:#04121f;box-shadow:0 10px 30px rgba(34,211,153,.35),inset 0 1px 0 rgba(255,255,255,.4)}
+.btn-main:hover{filter:brightness(1.07);box-shadow:0 14px 38px rgba(34,211,153,.5)}
+.btn-ghost{background:rgba(255,255,255,.04);border:1px solid var(--line);color:var(--ink);margin-left:10px}
+/* game card */
+.stage{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;align-items:stretch}
+@media(max-width:760px){.stage{grid-template-columns:1fr}.pill{font-size:11px}.kpi{display:none}}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.02));border:1px solid var(--line);border-radius:22px;padding:24px;position:relative;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.card::after{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,var(--em),var(--cyan),var(--violet))}
+.tag{display:inline-block;font-size:11px;font-weight:900;letter-spacing:.14em;text-transform:uppercase;color:#04121f;background:var(--gold);padding:6px 12px;border-radius:999px;margin-bottom:14px;box-shadow:0 0 16px rgba(253,230,138,.45)}
+.qtitle{font-size:22px;font-weight:900;line-height:1.2;margin-bottom:10px;letter-spacing:-.02em}
+.qctx{color:var(--muted);font-size:14.5px;line-height:1.5;margin-bottom:4px}
+.counter{font-size:12px;font-weight:900;color:var(--cyan);letter-spacing:.12em}
+/* battery */
+.side{display:flex;flex-direction:column;gap:14px;justify-content:center}
+.meter{height:14px;border-radius:999px;background:rgba(255,255,255,.06);overflow:hidden;border:1px solid var(--line)}
+.meter>i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--em),#a3e635,#fbbf24,#f87171);transition:width .5s cubic-bezier(.2,.8,.2,1);box-shadow:0 0 14px rgba(52,211,153,.4)}
+.label{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-weight:800;margin-bottom:6px;letter-spacing:.08em;text-transform:uppercase}
+.big{font-size:30px;font-weight:900;letter-spacing:-.02em}
+/* choices */
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+@media(max-width:760px){.choices{grid-template-columns:1fr}}
+.choice{text-align:left;background:rgba(255,255,255,.03);border:1.5px solid var(--line);border-radius:18px;padding:18px;cursor:pointer;color:var(--ink);transition:transform .14s ease,border-color .14s ease,background .14s ease,box-shadow .14s ease;position:relative;overflow:hidden}
+.choice:hover{transform:translateY(-3px)}
+.choice.good:hover{border-color:var(--em);background:rgba(52,211,153,.08);box-shadow:0 0 24px rgba(52,211,153,.18)}
+.choice.bad:hover{border-color:var(--rose);background:rgba(251,113,133,.07);box-shadow:0 0 24px rgba(251,113,133,.16)}
+.choice .ct{font-weight:900;font-size:16px;margin-bottom:6px;display:flex;align-items:center;gap:9px}
+.choice .cc{color:var(--muted);font-size:13.5px;line-height:1.45}
+.dot{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.good .dot{background:var(--em);box-shadow:0 0 10px var(--em)}
+.bad .dot{background:var(--rose);box-shadow:0 0 10px var(--rose)}
+.key{position:absolute;top:12px;right:12px;font-size:10px;font-weight:900;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:3px 8px;background:rgba(255,255,255,.03)}
+/* feedback */
+.feedback{margin-top:16px;padding:14px 16px;border-radius:14px;font-size:14px;font-weight:700;display:none}
+.feedback.show{display:block;animation:pop .35s ease}
+.feedback.good{background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.4);color:#9ff0c9}
+.feedback.bad{background:rgba(251,113,133,.10);border:1px solid rgba(251,113,133,.4);color:#ffc4cf}
+@keyframes pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+/* verdict */
+.verdict{text-align:center}
+.grade{width:160px;height:160px;border-radius:50%;margin:0 auto 20px;display:grid;place-items:center;font-size:52px;font-weight:900;color:#070a16;background:conic-gradient(var(--em) 0deg,var(--gold) 180deg,var(--rose) 360deg);box-shadow:0 0 50px rgba(52,211,153,.5);animation:spin 10s linear infinite}
+.stats{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin:22px 0 26px}
+.stat{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:16px;padding:16px 22px;min-width:140px}
+.stat b{display:block;font-size:30px;font-weight:900;letter-spacing:-.02em}
+.stat span{color:var(--muted);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+footer{color:var(--muted);font-size:12px;text-align:center;margin-top:28px}
+a{color:var(--cyan);text-decoration:none}
+.hidden{display:none!important}
+.retest{margin-top:10px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="stars" id="stars"></div>
+<div class="scan"></div>
+<div class="grid"></div>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="logo">M</div>
+      <div><b>MINUTICS</b><span>THE 24-HOUR LIFE BUDGET</span></div>
+    </div>
+    <div class="kpi">
+      <div class="pill">Time stolen <b id="hud-hours">0.0h</b></div>
+      <div class="pill">₹ stolen <b id="hud-rupees">₹0</b></div>
+    </div>
+  </header>
+
+  <!-- INTRO -->
+  <section class="screen hero" id="intro">
+    <div class="kicker">⚡ 60-second arcade test</div>
+    <h1 class="glitch">What life will you choose?</h1>
+    <p class="lead">Five real-life moments. Every tap spends your <b>24-hour day</b>. We count what your choice secretly costs in <b>hours</b> and <b>rupees</b>. Will you let scrolling steal your life — or protect it?</p>
+    <div>
+      <button class="btn btn-main" id="start">▶ Play now</button>
+      <button class="btn btn-ghost" id="retest-intro" style="display:none">🔀 New random round</button>
+    </div>
+  </section>
+
+  <!-- GAME -->
+  <section class="screen hidden" id="game">
+    <div class="stage">
+      <div class="card" id="qcard">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;flex-wrap:wrap">
+          <span class="tag" id="category">07:30 AM</span>
+          <span class="counter" id="counter">1 / 5</span>
+        </div>
+        <h2 class="qtitle" id="title"></h2>
+        <p class="qctx" id="context"></p>
+        <div class="choices" id="choices"></div>
+        <div class="feedback" id="feedback"></div>
+      </div>
+      <aside class="side">
+        <div class="card">
+          <div class="label"><span>Daily energy</span><span id="pct">100%</span></div>
+          <div class="meter"><i id="bar" style="width:100%"></i></div>
+        </div>
+        <div class="card">
+          <div class="label"><span>Time stolen</span></div>
+          <div class="big" id="hours" style="color:var(--rose)">0.0 h</div>
+        </div>
+        <div class="card">
+          <div class="label"><span>Value lost</span></div>
+          <div class="big" id="rupees" style="color:var(--gold)">₹0</div>
+        </div>
+        <div class="card" style="border-style:dashed">
+          <div class="label"><span>Hint</span></div>
+          <div style="color:var(--muted);font-size:12.5px;line-height:1.5">Keyboard <b>1</b> / <b>2</b> to choose. The green dot is usually the protective move.</div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- VERDICT -->
+  <section class="screen hidden verdict" id="verdict">
+    <div class="kicker">Your verdict</div>
+    <div class="grade" id="grade">A</div>
+    <h1 class="glitch" id="grade-title">Clean clock!</h1>
+    <p class="lead" id="grade-sub">Your day is still yours.</p>
+    <div class="stats">
+      <div class="stat"><b id="v-hours" style="color:var(--rose)">0.0</b><span>hours stolen</span></div>
+      <div class="stat"><b id="v-rupees" style="color:var(--gold)">₹0</b><span>value lost</span></div>
+      <div class="stat"><b id="v-score" style="color:var(--em)">100</b><span>life score</span></div>
+    </div>
+    <div>
+      <button class="btn btn-main" id="retest">🔀 Retest · new random round</button>
+      <button class="btn btn-ghost" id="share">Copy result</button>
+    </div>
+    <p class="retest" id="copied" style="color:var(--em);font-size:12px;margin-top:12px;height:14px"></p>
+    <a href="https://minutics.com" style="display:inline-block;margin-top:18px;font-size:13px;color:var(--muted)">← back to Minutics</a>
+  </section>
+
+  <footer>Made with Minutics · every minute counts · <a href="https://minutics.com/privacypolicy">Privacy</a></footer>
+</div>
+
+<script>
+(function(){
+  var scenarios=[
+    {category:"07:30 AM · Morning Wake-Up",title:"Your alarm rings. Your phone is on the bedside table.",context:"You open Instagram or YouTube before your feet touch the floor.",
+      good:{t:"Minutics 10-Min Strict Morning Lock",c:"Screen goes greyscale. You drink water, stretch, and start the day fully alert.",h:0,r:0},
+      bad:{t:"Fall into the Reels / Shorts rabbit hole",c:"1.5 hours vanished. Morning routine rushed, breakfast skipped, late for work.",h:1.5,r:600}},
+    {category:"01:30 PM · Afternoon Slump",title:"Heavy lunch coma sets in during workday.",context:"A notification flashes: '50% Flash Sale on Shoes' + a dessert promo.",
+      good:{t:"Minutics Item Time-Cost Check",c:"App shows this impulse costs 2.1 working hours. You take a short walk instead.",h:0,r:0},
+      bad:{t:"Order a ₹450 bubble tea on impulse",c:"Spent ₹450 + 1 hr of lost momentum. Mind is fragmented.",h:1,r:850}},
+    {category:"05:00 PM · The Priority Task",title:"Hardest project task is pending before day ends.",context:"A friend texts: 'Did you see that viral drama on X/Twitter?'",
+      good:{t:"Minutics Focus Mode · Eat The Frog",c:"Ambient piano blocks notifications. Task finished in 45 minutes flat.",h:0,r:0},
+      bad:{t:"Jump into Twitter debates & group chats",c:"Deep focus shattered. You work late into the evening.",h:1.5,r:600}},
+    {category:"09:00 PM · Evening Decompression",title:"Dinner is done. You have 3 hours before sleep.",context:"Auto-play suggests a 4-hour binge queue.",
+      good:{t:"Minutics Time Waste Budget",c:"Enjoyed one intentional 30-min episode, then switched to a book.",h:0.5,r:200},
+      bad:{t:"Auto-play 4 episodes, no boundary",c:"Sleep cycle wrecked, drained for tomorrow.",h:2,r:800}},
+    {category:"11:30 PM · Bedtime Pillow Check",title:"Lights are out. The blue light glow calls you.",context:"The algorithmic feed promises 'just one last video'.",
+      good:{t:"Minutics Sleep Shield",c:"Deep restorative 8-hour sleep. Wake up energized.",h:0,r:0},
+      bad:{t:"Midnight doom-scrolling to 1:30 AM",c:"Melatonin killed. Next morning's cognitive bandwidth slashed.",h:2,r:800}}
+  ];
+
+  var hoursTotal=0,rupeesTotal=0,idx=0,order=[],flip=false,answered=false;
+  var $=function(id){return document.getElementById(id);};
+
+  /* starfield */
+  (function(){var s=$('stars');for(var i=0;i<60;i++){var d=document.createElement('i');d.style.left=Math.random()*100+'%';d.style.top=Math.random()*100+'%';d.style.setProperty('--d',(2+Math.random()*4).toFixed(1)+'s');d.style.animationDelay=(Math.random()*4).toFixed(1)+'s';s.appendChild(d);}})();
+
+  function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+
+  function buildRound(){order=shuffle(scenarios.map(function(_,i){return i;}));}
+
+  function updateHud(){
+    $('hud-hours').textContent=hoursTotal.toFixed(1)+'h';
+    $('hud-rupees').textContent='₹'+rupeesTotal;
+    var h=$('hours');if(h)h.textContent=hoursTotal.toFixed(1)+' h';
+    var r=$('rupees');if(r)r.textContent='₹'+rupeesTotal;
+    var pct=Math.max(0,Math.round(100-(hoursTotal/24)*100));
+    var bar=$('bar');if(bar)bar.style.width=pct+'%';
+    var p=$('pct');if(p)p.textContent=pct+'%';
+  }
+
+  function render(){
+    var s=scenarios[order[idx]];
+    flip=Math.random()<0.5;
+    $('category').textContent=s.category;
+    $('title').textContent=s.title;
+    $('context').textContent=s.context;
+    $('counter').textContent=(idx+1)+' / '+order.length;
+    var good={k:flip?'2':'1',dot:true,cls:'good',data:s.good};
+    var bad={k:flip?'1':'2',cls:'bad',data:s.bad};
+    var list=flip?[bad,good]:[good,bad];
+    var html='';
+    list.forEach(function(o){
+      html+='<button class="choice '+o.cls+'" data-good="'+(o.cls==='good'?'1':'0')+'" data-h="'+o.data.h+'" data-r="'+o.data.r+'">'+
+        '<span class="key">'+o.k+'</span>'+
+        '<span class="ct"><span class="dot"></span>'+o.data.t+'</span>'+
+        '<span class="cc">'+o.data.c+'</span></button>';
+    });
+    $('choices').innerHTML=html;
+    $('feedback').className='feedback';
+    answered=false;
+    Array.prototype.forEach.call($('choices').querySelectorAll('.choice'),function(btn){
+      btn.addEventListener('click',function(){choose(btn);});
+    });
+  }
+
+  function choose(btn){
+    if(answered)return;answered=true;
+    var good=btn.getAttribute('data-good')==='1';
+    var h=parseFloat(btn.getAttribute('data-h'))||0,r=parseInt(btn.getAttribute('data-r'),10)||0;
+    hoursTotal+=h;rupeesTotal+=r;
+    var fb=$('feedback');
+    fb.classList.add('show',good?'good':'bad');
+    fb.innerHTML=good
+      ? '<span style="color:var(--em)">✓ Protected.</span> You kept that time in your day.'
+      : '<span style="color:var(--rose)">⚠ Leaked.</span> You lost '+(h?h+' hr':'')+(h&&r?' + ':'')+(r?'₹'+r:'')+' of life value.';
+    updateHud();
+    setTimeout(function(){
+      idx++;
+      if(idx>=order.length){finish();}
+      else{render();}
+    },750);
+  }
+
+  function gradeFor(score){if(score>=95)return['A','Clean clock!','Your day is still fully yours.'];if(score>=80)return['B','Solid guardian','Small leaks, big protection.'];if(score>=60)return['C','Drifting','You let some time slip.'];if(score>=40)return['D','Bleeding hours','The scroll stole real time.'];return['F','Time bankrupt','Rebuild your day with Minutics.'];}
+
+  function finish(){
+    $('game').classList.add('hidden');
+    $('verdict').classList.remove('hidden');
+    var score=Math.max(0,Math.round(100-(hoursTotal/24)*100));
+    var g=gradeFor(score);
+    $('grade').textContent=g[0];
+    $('grade-title').textContent=g[1];
+    $('grade-sub').textContent=g[2];
+    $('v-hours').textContent=hoursTotal.toFixed(1);
+    $('v-rupees').textContent='₹'+rupeesTotal;
+    $('v-score').textContent=score;
+  }
+
+  function start(){
+    hoursTotal=0;rupeesTotal=0;idx=0;answered=false;
+    buildRound();updateHud();
+    $('intro').classList.add('hidden');
+    $('verdict').classList.add('hidden');
+    $('game').classList.remove('hidden');
+    render();
+  }
+
+  $('start').addEventListener('click',start);
+  $('retest').addEventListener('click',start);
+  $('share').addEventListener('click',function(){
+    var score=Math.max(0,Math.round(100-(hoursTotal/24)*100));
+    var text='I scored '+score+'/100 in The 24-Hour Life Budget. '+hoursTotal.toFixed(1)+'h + ₹'+rupeesTotal+' stolen. Play: minutics.com/download';
+    try{navigator.clipboard.writeText(text).then(function(){$('copied').textContent='Copied!';setTimeout(function(){$('copied').textContent='';},1500);});}catch(e){$('copied').textContent=text;}
+  });
+
+  /* keyboard 1/2 */
+  document.addEventListener('keydown',function(e){
+    if($('game').classList.contains('hidden'))return;
+    var choices=$('choices').querySelectorAll('.choice');if(!choices.length)return;
+    if(e.key==='1'){choose(choices[0]);}else if(e.key==='2'){choose(choices[1]);}
+  });
+
+  updateHud();
+})();
+</script>
+</body>
+</html>

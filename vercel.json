@@ -159,6 +159,14 @@
       "destination": "/termsandcondition/index.html"
     },
     {
+      "source": "/download",
+      "destination": "/download/index.html"
+    },
+    {
+      "source": "/download/",
+      "destination": "/download/index.html"
+    },
+    {
       "source": "/privacypolicy",
       "destination": "/privacypolicy/index.html"
     },
@@ -167,7 +175,7 @@
       "destination": "/privacypolicy/index.html"
     },
     {
-      "source": "/((?!api/|video/|legal/|privacypolicy|deleteaccount|termsandcondition).*)",
+      "source": "/((?!api/|video/|legal/|download|privacypolicy|deleteaccount|termsandcondition).*)",
       "destination": "/index.html"
     }
   ]

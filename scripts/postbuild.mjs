@@ -90,6 +90,8 @@ if (target === "piapp") {
   copy(join(projectRoot, 'privacypolicy', 'index.html'), join(outDir, 'privacypolicy', 'index.html'));
   // Delete-account guide served at https://minutics.com/deleteaccount
   copy(join(projectRoot, 'deleteaccount', 'index.html'), join(outDir, 'deleteaccount', 'index.html'));
+  // Minigame arcade served at https://minutics.com/download
+  copy(join(projectRoot, 'download', 'index.html'), join(outDir, 'download', 'index.html'));
   // Terms and Conditions served at https://minutics.com/termsandcondition
   copy(join(projectRoot, 'termsandcondition', 'index.html'), join(outDir, 'termsandcondition', 'index.html'));
   // Accessibility prominent-disclosure video for Play Console
