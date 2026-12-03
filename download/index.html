@@ -63,6 +63,13 @@ h1{font-family:var(--serif);font-size:clamp(40px,5vw,60px);line-height:1.06;font
 @media(max-width:860px){.tools{grid-template-columns:1fr}}
 .tool{padding:20px 0;border-top:1px solid var(--line);max-width:44ch}
 
+/* Details */
+.details{display:grid;grid-template-columns:1fr 1fr;column-gap:64px;row-gap:0}
+@media(max-width:860px){.details{grid-template-columns:1fr}}
+.detail{padding:20px 0;border-top:1px solid var(--line);max-width:44ch}
+.detail h3{font-size:15px;line-height:20px;font-weight:500;margin-bottom:8px}
+.detail p{font-size:13px;line-height:20px;color:var(--secondary)}
+
 /* One visual: five cased Minutics screens sliding through side slots */
 .stage{--radius:320px;position:relative;width:100%;height:680px;justify-self:stretch;overflow:hidden;perspective:1700px;perspective-origin:50% 50%}
 @media(max-width:860px){.stage{--radius:200px;height:520px}}
@@ -160,8 +167,8 @@ footer a:hover{color:var(--ink)}
       <div class="intro">
         <p class="kicker">Android app</p>
         <h1>Know where your 24 hours went.</h1>
-        <p class="lede">Minutics tracks your time on the device, shows the real shape of your day, and helps you protect focus. No account, no ads, no tracking.</p>
-        <p class="hero-facts">Android 8+ <span aria-hidden="true">·</span> works offline <span aria-hidden="true">·</span> no login <span aria-hidden="true">·</span> no ads</p>
+        <p class="lede">Minutics tracks your time on the device, shows the real shape of your day, and helps you protect focus. Local-first. No ads, no tracking.</p>
+        <p class="hero-facts">Android 8+ <span aria-hidden="true">·</span> works offline <span aria-hidden="true">·</span> local-first <span aria-hidden="true">·</span> no ads</p>
         <div class="cta">
           <a class="btn btn-primary" href="https://play.google.com/store/apps/details?id=com.minutics.app" target="_blank" rel="noopener">Get it on Google Play</a>
           <a class="btn btn-secondary" href="/download/games/">Play a mini game</a>
@@ -189,7 +196,7 @@ footer a:hover{color:var(--ink)}
         <div class="feature"><h3>Hourly value</h3><p>Price any task in hours and rupees from your income.</p></div>
         <div class="feature"><h3>Money tools</h3><p>Budget tracker, EMI and compound interest calculators.</p></div>
         <div class="feature"><h3>Daily structure</h3><p>Eat The Frog, routines, Knowledge Gram and streaks.</p></div>
-        <div class="feature"><h3>On your device</h3><p>Data stays local. No ads, no tracking, no login.</p></div>
+        <div class="feature"><h3>On your device</h3><p>Data stays local. No ads, no tracking.</p></div>
       </div>
     </section>
 
@@ -214,9 +221,19 @@ footer a:hover{color:var(--ink)}
       </div>
     </section>
 
+    <section class="band" aria-labelledby="privacy-title">
+      <p class="section-label" id="privacy-title">Private by design</p>
+      <div class="details">
+        <div class="detail"><h3>On your device</h3><p>Your activities, tasks, routines and budget are saved locally, not on our servers.</p></div>
+        <div class="detail"><h3>No ads, no tracking</h3><p>No ads, no advertising identifiers, no cross-app tracking. We do not sell your data.</p></div>
+        <div class="detail"><h3>Account</h3><p>Sign-in uses a secure account provider. Your daily activities stay on your device.</p></div>
+        <div class="detail"><h3>Legal</h3><p>Public privacy policy, terms, and account deletion. We respond to verifiable requests.</p></div>
+      </div>
+    </section>
+
     <section class="games" aria-labelledby="games-title">
       <h2 id="games-title">Mini games</h2>
-      <p>Small games about time and money. Play at your own pace, with no login.</p>
+      <p>Small games about time and money. Play at your own pace.</p>
       <a class="btn btn-secondary" href="/download/games/">See the mini games</a>
     </section>
   </main>
