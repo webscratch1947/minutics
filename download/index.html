@@ -61,6 +61,12 @@ h1{font-family:var(--serif);font-size:clamp(40px,5vw,60px);line-height:1.06;font
 .face.back{transform:rotateY(180deg)}
 .screen{height:100%;background:var(--surface);border-radius:20px;padding:16px 14px;overflow:hidden;display:flex;flex-direction:column;font-size:11px;line-height:16px;color:var(--secondary)}
 @media(max-width:860px){.screen{border-radius:16px;padding:12px 10px}}
+.screen-solid{background:var(--accent);color:#F7F4EE;justify-content:center;padding:24px}
+.screen-light{background:var(--surface);color:var(--ink);justify-content:center;padding:24px}
+.screen-kicker{font-family:var(--mono);font-size:11px;line-height:16px;letter-spacing:.02em;opacity:.85}
+.screen-big{font-family:var(--serif);font-size:52px;line-height:1;font-weight:400;margin-top:16px}
+.screen-sub{font-size:12px;line-height:16px;margin-top:16px;opacity:.85}
+@media(max-width:860px){.screen-solid,.screen-light{padding:16px}.screen-big{font-size:32px}.screen-sub{font-size:11px}}
 .notch{width:52px;height:10px;border-radius:6px;background:#211E1A;margin:0 auto 12px;flex:none}
 .screen-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
 .screen-title{font-family:var(--serif);font-size:16px;line-height:20px;font-weight:400;color:var(--ink)}
@@ -132,103 +138,55 @@ footer a:hover{color:var(--ink)}
         </div>
       </div>
 
-      <div class="stage" role="img" aria-label="Three Minutics phones orbiting a vertical axis, turning to show the day ledger, Focus Mode and hourly value">
+      <div class="stage" role="img" aria-label="Three Minutics phones orbiting a vertical axis, turning between a 24-hour view and an hourly value view">
         <div class="carousel">
         <div class="phone a" aria-hidden="true">
-          <div class="face front"><div class="screen">
+          <div class="face front">            <div class="screen screen-solid">
               <div class="notch"></div>
-              <div class="screen-top"><span class="screen-title">Today</span><span class="screen-meta">3 December</span></div>
-              <div class="screen-body">
-                <p class="screen-label">Your 24 hours</p>
-                <div class="ledger-bar">
-                  <i class="s-sleep" style="flex:7"></i><i class="s-work" style="flex:7.5"></i><i class="s-focus" style="flex:2"></i><i class="s-errands" style="flex:1.5"></i><i class="s-scroll" style="flex:1"></i><i class="s-free" style="flex:5"></i>
-                </div>
-                <ul class="ledger-list">
-                  <li><span class="swatch s-sleep"></span><span>Sleep</span><b>7h</b></li>
-                  <li><span class="swatch s-work"></span><span>Work</span><b>7h 30m</b></li>
-                  <li><span class="swatch s-focus"></span><span>Focus</span><b>2h</b></li>
-                  <li><span class="swatch s-errands"></span><span>Errands</span><b>1h 30m</b></li>
-                  <li><span class="swatch s-scroll"></span><span>Scrolling</span><b>1h</b></li>
-                  <li><span class="swatch s-free"></span><span>Free</span><b>5h</b></li>
-                </ul>
-              </div>
-              <div class="screen-foot"><span>Hourly value</span><b class="value">₹189</b></div>
-          </div></div>
-          <div class="face back"><div class="screen">
+              <span class="screen-kicker">Minutics</span>
+              <span class="screen-big">24h</span>
+              <span class="screen-sub">your day, counted</span>
+            </div>
+          </div>
+          <div class="face back">            <div class="screen screen-light">
               <div class="notch"></div>
-              <div class="screen-top"><span class="screen-title">Value of time</span><span class="screen-meta">This month</span></div>
-              <div class="screen-body">
-                <p class="screen-label">Per hour</p>
-                <div class="value-figure">₹189</div>
-                <div class="status-row"><span>Work today</span><span>7h 30m</span></div>
-                <div class="status-row"><span>Next task · 45 min</span><span>₹142</span></div>
-                <div class="status-row"><span>Focus saved</span><span>2h</span></div>
-                <p class="note-line">Based on your monthly income.</p>
-              </div>
-              <div class="screen-foot"><span>Work value</span><b>₹1,418</b></div>
-          </div></div>
+              <span class="screen-kicker">Minutics</span>
+              <span class="screen-big">₹189</span>
+              <span class="screen-sub">value of an hour</span>
+            </div>
+          </div>
         </div>
         <div class="phone b" aria-hidden="true">
-          <div class="face front"><div class="screen">
+          <div class="face front">            <div class="screen screen-solid">
               <div class="notch"></div>
-              <div class="screen-top"><span class="screen-title">Focus Mode</span><span class="screen-meta">Session 1</span></div>
-              <div class="screen-body">
-                <p class="screen-label">Time left</p>
-                <div class="focus-time">22:14</div>
-                <div class="status-row"><span><span class="status-dot"></span> Social apps paused</span><span>On</span></div>
-                <div class="status-row"><span>Doom scroll stopped</span><span>On</span></div>
-                <div class="status-row"><span>Calm audio</span><span>On</span></div>
-                <p class="note-line">One session, then a short break.</p>
-              </div>
-              <div class="screen-foot"><span>Today's focus</span><b>2h</b></div>
-          </div></div>
-          <div class="face back"><div class="screen">
+              <span class="screen-kicker">Minutics</span>
+              <span class="screen-big">24h</span>
+              <span class="screen-sub">your day, counted</span>
+            </div>
+          </div>
+          <div class="face back">            <div class="screen screen-light">
               <div class="notch"></div>
-              <div class="screen-top"><span class="screen-title">Today</span><span class="screen-meta">3 December</span></div>
-              <div class="screen-body">
-                <p class="screen-label">Your 24 hours</p>
-                <div class="ledger-bar">
-                  <i class="s-sleep" style="flex:7"></i><i class="s-work" style="flex:7.5"></i><i class="s-focus" style="flex:2"></i><i class="s-errands" style="flex:1.5"></i><i class="s-scroll" style="flex:1"></i><i class="s-free" style="flex:5"></i>
-                </div>
-                <ul class="ledger-list">
-                  <li><span class="swatch s-sleep"></span><span>Sleep</span><b>7h</b></li>
-                  <li><span class="swatch s-work"></span><span>Work</span><b>7h 30m</b></li>
-                  <li><span class="swatch s-focus"></span><span>Focus</span><b>2h</b></li>
-                  <li><span class="swatch s-errands"></span><span>Errands</span><b>1h 30m</b></li>
-                  <li><span class="swatch s-scroll"></span><span>Scrolling</span><b>1h</b></li>
-                  <li><span class="swatch s-free"></span><span>Free</span><b>5h</b></li>
-                </ul>
-              </div>
-              <div class="screen-foot"><span>Hourly value</span><b class="value">₹189</b></div>
-          </div></div>
+              <span class="screen-kicker">Minutics</span>
+              <span class="screen-big">₹189</span>
+              <span class="screen-sub">value of an hour</span>
+            </div>
+          </div>
         </div>
         <div class="phone c" aria-hidden="true">
-          <div class="face front"><div class="screen">
+          <div class="face front">            <div class="screen screen-solid">
               <div class="notch"></div>
-              <div class="screen-top"><span class="screen-title">Value of time</span><span class="screen-meta">This month</span></div>
-              <div class="screen-body">
-                <p class="screen-label">Per hour</p>
-                <div class="value-figure">₹189</div>
-                <div class="status-row"><span>Work today</span><span>7h 30m</span></div>
-                <div class="status-row"><span>Next task · 45 min</span><span>₹142</span></div>
-                <div class="status-row"><span>Focus saved</span><span>2h</span></div>
-                <p class="note-line">Based on your monthly income.</p>
-              </div>
-              <div class="screen-foot"><span>Work value</span><b>₹1,418</b></div>
-          </div></div>
-          <div class="face back"><div class="screen">
+              <span class="screen-kicker">Minutics</span>
+              <span class="screen-big">24h</span>
+              <span class="screen-sub">your day, counted</span>
+            </div>
+          </div>
+          <div class="face back">            <div class="screen screen-light">
               <div class="notch"></div>
-              <div class="screen-top"><span class="screen-title">Focus Mode</span><span class="screen-meta">Session 1</span></div>
-              <div class="screen-body">
-                <p class="screen-label">Time left</p>
-                <div class="focus-time">22:14</div>
-                <div class="status-row"><span><span class="status-dot"></span> Social apps paused</span><span>On</span></div>
-                <div class="status-row"><span>Doom scroll stopped</span><span>On</span></div>
-                <div class="status-row"><span>Calm audio</span><span>On</span></div>
-                <p class="note-line">One session, then a short break.</p>
-              </div>
-              <div class="screen-foot"><span>Today's focus</span><b>2h</b></div>
-          </div></div>
+              <span class="screen-kicker">Minutics</span>
+              <span class="screen-big">₹189</span>
+              <span class="screen-sub">value of an hour</span>
+            </div>
+          </div>
         </div>
         </div>
       </div>
