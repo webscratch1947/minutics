@@ -17,7 +17,7 @@
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{background:var(--page)}
-body{background:#F6F1E7;color:var(--ink);font-family:var(--sans);font-size:15px;line-height:22px;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body{background:var(--page);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:22px;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 .wrap{max-width:1080px;margin:0 auto;padding:0 32px 80px}
 
 /* Navigation */
@@ -162,7 +162,8 @@ footer a:hover{color:var(--ink)}
 .intro>*,.stage{animation:rise 400ms var(--ease) both}
 .kicker{animation-delay:0ms}h1{animation-delay:60ms}.lede{animation-delay:120ms}.cta{animation-delay:180ms}.stage{animation-delay:140ms}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-#bgCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+#bgCanvas{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none;mix-blend-mode:multiply;opacity:.55}
+.wrap{position:relative;z-index:1}
 </style>
 </head>
 <body>
@@ -171,18 +172,19 @@ footer a:hover{color:var(--ink)}
 
 
   <main>
-          <section class="hero">
+                <section class="hero">
         <div class="hero-inner">
           <div class="intro">
-        <p class="kicker">Android app</p>
-        <h1>Know where your 24 hours went.</h1>
-        <p class="lede">Minutics tracks your time on the device, shows the real shape of your day, and helps you protect focus. Local-first. No ads, no tracking.</p>
-        <p class="hero-facts">Android 8+ <span aria-hidden="true">·</span> local-first <span aria-hidden="true">·</span> no ads <span aria-hidden="true">·</span> sign in &amp; sync when you choose</p>
-        <div class="cta">
+            <p class="kicker">Android app</p>
+            <h1>Know where your 24 hours went.</h1>
+            <p class="lede">Minutics tracks your time on the device, shows the real shape of your day, and helps you protect focus. Local-first. No ads, no tracking.</p>
+            <p class="hero-facts">Android 8+ <span aria-hidden="true">·</span> local-first <span aria-hidden="true">·</span> no ads <span aria-hidden="true">·</span> sign in &amp; sync when you choose</p>
+            <div class="cta">
           <a class="btn btn-primary" href="https://play.google.com/store/apps/details?id=com.minutics.app" target="_blank" rel="noopener">Get it on Google Play</a>
           <a class="btn btn-secondary" href="/download/games/">Play a mini game</a>
         </div>
-<div class="stage" role="img" aria-label="Five Minutics app screens in phone cases on a carousel that holds each screen before turning to the next">
+          </div>
+          <div class="stage" role="img" aria-label="Five Minutics app screens in phone cases on a carousel that holds each screen before turning to the next">
         <div class="carousel">
           <div class="phone p0" aria-hidden="true"><div class="case"><img src="/download/shots/app-timer-v5.png" alt="" width="760" height="1509" loading="eager"></div></div>
           <div class="phone p1" aria-hidden="true"><div class="case"><img src="/download/shots/app-activity-v5.png" alt="" width="760" height="1509" loading="eager"></div></div>
