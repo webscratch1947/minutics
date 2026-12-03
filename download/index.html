@@ -46,22 +46,28 @@ h1{font-family:var(--serif);font-size:clamp(40px,5vw,60px);line-height:1.06;font
 .btn:active{background:var(--raised)}
 
 /* One visual: three real Minutics screens on rotating phones */
-/* One visual: three phones sliding between side slots, with long holds */
-.stage{--x:200px;--exit:420px;--tilt:24deg;position:relative;width:100%;height:480px;justify-self:stretch;overflow:hidden;perspective:1200px}
-@media(max-width:860px){.stage{--x:130px;--exit:270px;--tilt:20deg;height:380px}}
-.phone{position:absolute;left:50%;top:50%;width:200px;height:400px;margin:0;transform:translate(-50%,-50%);transform-style:preserve-3d;animation:slide 15s linear infinite}
-.phone.a{animation-delay:0s}.phone.b{animation-delay:-5s}.phone.c{animation-delay:-10s}
+/* One visual: five cased Minutics screens sliding through side slots */
+.stage{--x1:150px;--x2:260px;--out:450px;--tilt1:18deg;--tilt2:28deg;position:relative;width:100%;height:480px;justify-self:stretch;overflow:hidden;perspective:1400px}
+@media(max-width:860px){.stage{--x1:105px;--x2:190px;--out:330px;--tilt1:14deg;--tilt2:22deg;height:380px}}
+.phone{position:absolute;left:50%;top:50%;width:200px;height:400px;margin:0;transform:translate(-50%,-50%);transform-style:preserve-3d;animation:cycle 20s linear infinite}
+.phone.p1{animation-delay:-4s}.phone.p2{animation-delay:-8s}.phone.p3{animation-delay:-12s}.phone.p4{animation-delay:-16s}
 @media(max-width:860px){.phone{width:150px;height:300px}}
-@keyframes slide{
-  0%,26.66%{transform:translate(-50%,-50%) translate3d(0,0,0) rotateY(0deg) scale(1);z-index:3}
-  33.33%,60%{transform:translate(-50%,-50%) translate3d(var(--x),0,-60px) rotateY(calc(var(--tilt) * -1)) scale(.85);z-index:1}
-  63.33%{transform:translate(-50%,-50%) translate3d(var(--exit),0,-60px) rotateY(calc(var(--tilt) * -1)) scale(.85);z-index:1}
-  63.34%{transform:translate(-50%,-50%) translate3d(calc(var(--exit) * -1),0,-60px) rotateY(var(--tilt)) scale(.85);z-index:1}
-  66.66%,93.33%{transform:translate(-50%,-50%) translate3d(calc(var(--x) * -1),0,-60px) rotateY(var(--tilt)) scale(.85);z-index:1}
-  100%{transform:translate(-50%,-50%) translate3d(0,0,0) rotateY(0deg) scale(1);z-index:3}
+@keyframes cycle{
+  0%,8%{transform:translate(-50%,-50%) translate3d(0,0,0) rotateY(0deg) scale(1);z-index:3}
+  12%,28%{transform:translate(-50%,-50%) translate3d(var(--x1),0,-60px) rotateY(calc(var(--tilt1) * -1)) scale(.9);z-index:1}
+  32%,48%{transform:translate(-50%,-50%) translate3d(var(--x2),0,-100px) rotateY(calc(var(--tilt2) * -1)) scale(.78);z-index:1}
+  49%{transform:translate(-50%,-50%) translate3d(var(--out),0,-100px) rotateY(calc(var(--tilt2) * -1)) scale(.7);z-index:1}
+  49.01%{transform:translate(-50%,-50%) translate3d(calc(var(--out) * -1),0,-100px) rotateY(var(--tilt2)) scale(.7);z-index:1}
+  52%,68%{transform:translate(-50%,-50%) translate3d(calc(var(--x2) * -1),0,-100px) rotateY(var(--tilt2)) scale(.78);z-index:1}
+  72%,88%{transform:translate(-50%,-50%) translate3d(calc(var(--x1) * -1),0,-60px) rotateY(var(--tilt1)) scale(.9);z-index:1}
+  92%,100%{transform:translate(-50%,-50%) translate3d(0,0,0) rotateY(0deg) scale(1);z-index:3}
 }
-.face{position:absolute;inset:0;border:8px solid #211E1A;border-radius:28px;background:#211E1A;box-shadow:0 12px 28px rgba(31,27,22,.14)}
-@media(max-width:860px){.face{border-width:6px;border-radius:22px}}
+.case{position:absolute;inset:0;border:8px solid #211E1A;border-radius:30px;background:#211E1A;box-shadow:0 10px 26px rgba(31,27,22,.16)}
+@media(max-width:860px){.case{border-width:6px;border-radius:24px}}
+.case::before,.case::after{content:"";position:absolute;right:-12px;width:4px;border-radius:2px;background:#211E1A}
+.case::before{top:88px;height:44px}.case::after{top:144px;height:28px}
+.case img{display:block;width:100%;height:100%;object-fit:cover;border-radius:22px}
+@media(max-width:860px){.case img{border-radius:18px}}
 .screen{height:100%;background:var(--surface);border-radius:20px;padding:16px 14px;overflow:hidden;display:flex;flex-direction:column;font-size:11px;line-height:16px;color:var(--secondary)}
 @media(max-width:860px){.screen{border-radius:16px;padding:12px 10px}}
 .screen-solid{background:var(--accent);color:#F7F4EE;justify-content:center;padding:24px}
@@ -141,28 +147,12 @@ footer a:hover{color:var(--ink)}
         </div>
       </div>
 
-      <div class="stage" role="img" aria-label="Three Minutics phones sliding between side positions, showing a 24-hour view and an hourly value">
-        <div class="phone a" aria-hidden="true"><div class="face">          <div class="screen screen-light">
-            <div class="notch"></div>
-            <span class="screen-kicker">Minutics</span>
-            <span class="screen-big">₹189</span>
-            <span class="screen-sub">value of an hour</span>
-          </div>
-        </div></div>
-        <div class="phone b" aria-hidden="true"><div class="face">          <div class="screen screen-solid">
-            <div class="notch"></div>
-            <span class="screen-kicker">Minutics</span>
-            <span class="screen-big">24h</span>
-            <span class="screen-sub">your day, counted</span>
-          </div>
-        </div></div>
-        <div class="phone c" aria-hidden="true"><div class="face">          <div class="screen screen-solid">
-            <div class="notch"></div>
-            <span class="screen-kicker">Minutics</span>
-            <span class="screen-big">24h</span>
-            <span class="screen-sub">your day, counted</span>
-          </div>
-        </div></div>
+      <div class="stage" role="img" aria-label="Five Minutics app screens in phone cases sliding through tilted side positions">
+        <div class="phone p0" aria-hidden="true"><div class="case"><img src="/download/shots/01-timer.jpg" alt="" width="780" height="1688" loading="eager"></div></div>
+        <div class="phone p1" aria-hidden="true"><div class="case"><img src="/download/shots/02-activity.jpg" alt="" width="780" height="1688" loading="eager"></div></div>
+        <div class="phone p2" aria-hidden="true"><div class="case"><img src="/download/shots/03-lifehub.jpg" alt="" width="780" height="1688" loading="eager"></div></div>
+        <div class="phone p3" aria-hidden="true"><div class="case"><img src="/download/shots/04-journal.jpg" alt="" width="780" height="1688" loading="eager"></div></div>
+        <div class="phone p4" aria-hidden="true"><div class="case"><img src="/download/shots/06-settings.jpg" alt="" width="780" height="1688" loading="eager"></div></div>
       </div>
     </div>
 
