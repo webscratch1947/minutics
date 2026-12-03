@@ -46,19 +46,22 @@ h1{font-family:var(--serif);font-size:clamp(40px,5vw,60px);line-height:1.06;font
 .btn:active{background:var(--raised)}
 
 /* One visual: three real Minutics screens on rotating phones */
-/* One visual: three phones orbiting a vertical axis, as in the reference video */
-.stage{--radius:220px;position:relative;width:100%;height:480px;justify-self:stretch;overflow:hidden;perspective:1200px;perspective-origin:50% 50%}
-@media(max-width:860px){.stage{--radius:150px;height:380px}}
-.carousel{position:absolute;left:50%;top:50%;width:200px;height:400px;margin:-200px 0 0 -100px;transform-style:preserve-3d;animation:orbit 4s linear infinite}
-@media(max-width:860px){.carousel{width:150px;height:300px;margin:-150px 0 0 -75px}}
-@keyframes orbit{from{transform:rotateY(0deg)}to{transform:rotateY(360deg)}}
-.phone{position:absolute;inset:0;transform-style:preserve-3d}
-.phone.a{transform:rotateY(0deg) translateZ(var(--radius))}
-.phone.b{transform:rotateY(120deg) translateZ(var(--radius))}
-.phone.c{transform:rotateY(240deg) translateZ(var(--radius))}
-.face{position:absolute;inset:0;backface-visibility:hidden;border:8px solid #211E1A;border-radius:28px;background:#211E1A;box-shadow:0 12px 28px rgba(31,27,22,.14)}
+/* One visual: three phones sliding between side slots, with long holds */
+.stage{--x:200px;--exit:420px;--tilt:24deg;position:relative;width:100%;height:480px;justify-self:stretch;overflow:hidden;perspective:1200px}
+@media(max-width:860px){.stage{--x:130px;--exit:270px;--tilt:20deg;height:380px}}
+.phone{position:absolute;left:50%;top:50%;width:200px;height:400px;margin:0;transform:translate(-50%,-50%);transform-style:preserve-3d;animation:slide 15s linear infinite}
+.phone.a{animation-delay:0s}.phone.b{animation-delay:-5s}.phone.c{animation-delay:-10s}
+@media(max-width:860px){.phone{width:150px;height:300px}}
+@keyframes slide{
+  0%,26.66%{transform:translate(-50%,-50%) translate3d(0,0,0) rotateY(0deg) scale(1);z-index:3}
+  33.33%,60%{transform:translate(-50%,-50%) translate3d(var(--x),0,-60px) rotateY(calc(var(--tilt) * -1)) scale(.85);z-index:1}
+  63.33%{transform:translate(-50%,-50%) translate3d(var(--exit),0,-60px) rotateY(calc(var(--tilt) * -1)) scale(.85);z-index:1}
+  63.34%{transform:translate(-50%,-50%) translate3d(calc(var(--exit) * -1),0,-60px) rotateY(var(--tilt)) scale(.85);z-index:1}
+  66.66%,93.33%{transform:translate(-50%,-50%) translate3d(calc(var(--x) * -1),0,-60px) rotateY(var(--tilt)) scale(.85);z-index:1}
+  100%{transform:translate(-50%,-50%) translate3d(0,0,0) rotateY(0deg) scale(1);z-index:3}
+}
+.face{position:absolute;inset:0;border:8px solid #211E1A;border-radius:28px;background:#211E1A;box-shadow:0 12px 28px rgba(31,27,22,.14)}
 @media(max-width:860px){.face{border-width:6px;border-radius:22px}}
-.face.back{transform:rotateY(180deg)}
 .screen{height:100%;background:var(--surface);border-radius:20px;padding:16px 14px;overflow:hidden;display:flex;flex-direction:column;font-size:11px;line-height:16px;color:var(--secondary)}
 @media(max-width:860px){.screen{border-radius:16px;padding:12px 10px}}
 .screen-solid{background:var(--accent);color:#F7F4EE;justify-content:center;padding:24px}
@@ -138,57 +141,28 @@ footer a:hover{color:var(--ink)}
         </div>
       </div>
 
-      <div class="stage" role="img" aria-label="Three Minutics phones orbiting a vertical axis, turning between a 24-hour view and an hourly value view">
-        <div class="carousel">
-        <div class="phone a" aria-hidden="true">
-          <div class="face front">            <div class="screen screen-solid">
-              <div class="notch"></div>
-              <span class="screen-kicker">Minutics</span>
-              <span class="screen-big">24h</span>
-              <span class="screen-sub">your day, counted</span>
-            </div>
+      <div class="stage" role="img" aria-label="Three Minutics phones sliding between side positions, showing a 24-hour view and an hourly value">
+        <div class="phone a" aria-hidden="true"><div class="face">          <div class="screen screen-light">
+            <div class="notch"></div>
+            <span class="screen-kicker">Minutics</span>
+            <span class="screen-big">₹189</span>
+            <span class="screen-sub">value of an hour</span>
           </div>
-          <div class="face back">            <div class="screen screen-light">
-              <div class="notch"></div>
-              <span class="screen-kicker">Minutics</span>
-              <span class="screen-big">₹189</span>
-              <span class="screen-sub">value of an hour</span>
-            </div>
+        </div></div>
+        <div class="phone b" aria-hidden="true"><div class="face">          <div class="screen screen-solid">
+            <div class="notch"></div>
+            <span class="screen-kicker">Minutics</span>
+            <span class="screen-big">24h</span>
+            <span class="screen-sub">your day, counted</span>
           </div>
-        </div>
-        <div class="phone b" aria-hidden="true">
-          <div class="face front">            <div class="screen screen-solid">
-              <div class="notch"></div>
-              <span class="screen-kicker">Minutics</span>
-              <span class="screen-big">24h</span>
-              <span class="screen-sub">your day, counted</span>
-            </div>
+        </div></div>
+        <div class="phone c" aria-hidden="true"><div class="face">          <div class="screen screen-solid">
+            <div class="notch"></div>
+            <span class="screen-kicker">Minutics</span>
+            <span class="screen-big">24h</span>
+            <span class="screen-sub">your day, counted</span>
           </div>
-          <div class="face back">            <div class="screen screen-light">
-              <div class="notch"></div>
-              <span class="screen-kicker">Minutics</span>
-              <span class="screen-big">₹189</span>
-              <span class="screen-sub">value of an hour</span>
-            </div>
-          </div>
-        </div>
-        <div class="phone c" aria-hidden="true">
-          <div class="face front">            <div class="screen screen-solid">
-              <div class="notch"></div>
-              <span class="screen-kicker">Minutics</span>
-              <span class="screen-big">24h</span>
-              <span class="screen-sub">your day, counted</span>
-            </div>
-          </div>
-          <div class="face back">            <div class="screen screen-light">
-              <div class="notch"></div>
-              <span class="screen-kicker">Minutics</span>
-              <span class="screen-big">₹189</span>
-              <span class="screen-sub">value of an hour</span>
-            </div>
-          </div>
-        </div>
-        </div>
+        </div></div>
       </div>
     </div>
 
