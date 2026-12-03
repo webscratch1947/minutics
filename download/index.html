@@ -71,8 +71,8 @@ h1{font-family:var(--serif);font-size:clamp(40px,5vw,60px);line-height:1.06;font
 .detail p{font-size:13px;line-height:20px;color:var(--secondary)}
 
 /* Hero with looping background */
-.hero{position:relative;overflow:hidden;border-radius:0;margin:0 calc(50% - 50vw) 48px;width:100vw;padding:clamp(32px,6vw,72px);min-height:100vh;display:flex;align-items:center;background:#F6F1E7}
-.hero-inner{position:relative;z-index:1;max-width:560px}
+.hero{position:relative;overflow:hidden;margin:0 0 48px;width:100%;padding:clamp(32px,6vw,72px) 0;min-height:100vh;display:flex;align-items:center;background:transparent}
+.hero-inner{position:relative;z-index:1;max-width:none;width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:48px;align-items:center}@media(max-width:860px){.hero-inner{grid-template-columns:1fr;gap:32px}}
 
 /* Separate mockup section */
 .mockup{margin-top:64px}
@@ -162,9 +162,11 @@ footer a:hover{color:var(--ink)}
 .intro>*,.stage{animation:rise 400ms var(--ease) both}
 .kicker{animation-delay:0ms}h1{animation-delay:60ms}.lede{animation-delay:120ms}.cta{animation-delay:180ms}.stage{animation-delay:140ms}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#bgCanvas{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
 </style>
 </head>
 <body>
+<canvas id="bgCanvas" aria-hidden="true"></canvas>
 <div class="wrap">
 
 
@@ -180,14 +182,7 @@ footer a:hover{color:var(--ink)}
           <a class="btn btn-primary" href="https://play.google.com/store/apps/details?id=com.minutics.app" target="_blank" rel="noopener">Get it on Google Play</a>
           <a class="btn btn-secondary" href="/download/games/">Play a mini game</a>
         </div>
-        </div>
-      </section>
-
-      <section class="mockup" aria-labelledby="mockup-title">
-        <p class="section-label" id="mockup-title">The app</p>
-        <h2 class="mockup-title">Five real screens</h2>
-        <p class="mockup-sub">Activity timer, activity log, Life Hub, daily journal and settings — on your device.</p>
-        <div class="stage" role="img" aria-label="Five Minutics app screens in phone cases on a carousel that holds each screen before turning to the next">
+<div class="stage" role="img" aria-label="Five Minutics app screens in phone cases on a carousel that holds each screen before turning to the next">
         <div class="carousel">
           <div class="phone p0" aria-hidden="true"><div class="case"><img src="/download/shots/app-timer-v5.png" alt="" width="760" height="1509" loading="eager"></div></div>
           <div class="phone p1" aria-hidden="true"><div class="case"><img src="/download/shots/app-activity-v5.png" alt="" width="760" height="1509" loading="eager"></div></div>
@@ -195,7 +190,10 @@ footer a:hover{color:var(--ink)}
           <div class="phone p3" aria-hidden="true"><div class="case"><img src="/download/shots/app-journal-v5.png" alt="" width="760" height="1509" loading="eager"></div></div>
           <div class="phone p4" aria-hidden="true"><div class="case"><img src="/download/shots/app-settings-v5.png" alt="" width="760" height="1509" loading="eager"></div></div>
         </div>
+        </div>
       </section>
+
+      
 
       <div class="dayrule" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 
@@ -251,5 +249,137 @@ footer a:hover{color:var(--ink)}
 
   <footer>Minutics · <a href="https://minutics.com/privacypolicy">Privacy</a> · <a href="https://minutics.com/termsandcondition">Terms</a> · <a href="mailto:info@minutics.com">info@minutics.com</a></footer>
 </div>
+<script>
+﻿
+        /* ---------- animated WebGL shader background ---------- */
+        (function () {
+            const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (reduced) return;
+            const canvas = document.getElementById('bgCanvas');
+            const gl = canvas.getContext('webgl', { alpha: true, premultipliedAlpha: false }) ||
+                canvas.getContext('experimental-webgl');
+            if (!gl) { canvas.style.display = 'none'; return; }
+
+            const vsSrc = `attribute vec2 aPos; void main(){ gl_Position = vec4(aPos,0.0,1.0); }`;
+            const fsSrc = `
+                precision highp float;
+                uniform vec2 uRes;
+                uniform float uTime;
+                uniform vec2 uMouse;
+                uniform float uScroll;
+
+                float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453123); }
+                float noise(vec2 p){
+                    vec2 i = floor(p), f = fract(p);
+                    /* quintic ease â€” no visible grid creases between cells */
+                    vec2 u = f*f*f*(f*(f*6.0-15.0)+10.0);
+                    float a = hash(i), b = hash(i+vec2(1.0,0.0));
+                    float c = hash(i+vec2(0.0,1.0)), d = hash(i+vec2(1.0,1.0));
+                    return mix(mix(a,b,u.x), mix(c,d,u.x), u.y);
+                }
+                float fbm(vec2 p){
+                    /* 4 octaves, gain .5, rotated each pass â€” soft, cloud-like,
+                       no axis-aligned grain */
+                    float v = 0.0, amp = 0.5;
+                    for(int i=0;i<4;i++){ v += amp*noise(p); p = mat2(1.6,1.2,-1.2,1.6)*p; amp *= 0.5; }
+                    return v;
+                }
+
+                void main(){
+                    vec2 uv = gl_FragCoord.xy / uRes.xy;
+                    vec2 p = uv * vec2(uRes.x/uRes.y, 1.0) * 2.1;
+
+                    float t = uTime * 0.03;
+                    /* scroll parallax kept tiny so page scroll never lurches the clouds */
+                    vec2 drift = vec2(t*0.5, -t*0.33) + uScroll * 0.00008;
+                    vec2 mouseOff = (uMouse - 0.5) * 0.15;
+
+                    float n1 = fbm(p + drift + mouseOff);
+                    float n2 = fbm(p * 1.45 - drift * 1.1 + 4.2);
+                    float blend = smoothstep(0.1, 0.9, n1 * 0.62 + n2 * 0.38);
+
+                    /* brand palette: warm paper -> brass -> soft navy ink, kept very light */
+                    vec3 cPaper = vec3(0.976, 0.965, 0.941);
+                    vec3 cBrass = vec3(0.749, 0.541, 0.176);
+                    vec3 cInk   = vec3(0.694, 0.647, 0.573);
+
+                    vec3 col = mix(cPaper, cBrass, smoothstep(0.3, 0.8, blend) * 0.55);
+                    col = mix(col, cInk, smoothstep(0.5, 0.98, n2) * 0.32);
+
+                    float vign = smoothstep(1.2, 0.3, length(uv - 0.5));
+                    col = mix(cPaper, col, vign);
+
+                    /* static dither â€” removes 8-bit banding without temporal shimmer */
+                    col += (hash(gl_FragCoord.xy) - 0.5) * (2.0/255.0);
+
+                    gl_FragColor = vec4(col, 1.0);
+                }`;
+
+            function compile(type, src) {
+                const s = gl.createShader(type);
+                gl.shaderSource(s, src);
+                gl.compileShader(s);
+                if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+                    console.warn(gl.getShaderInfoLog(s));
+                    return null;
+                }
+                return s;
+            }
+            const vs = compile(gl.VERTEX_SHADER, vsSrc);
+            const fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+            if (!vs || !fs) { canvas.style.display = 'none'; return; }
+            const prog = gl.createProgram();
+            gl.attachShader(prog, vs);
+            gl.attachShader(prog, fs);
+            gl.linkProgram(prog);
+            gl.useProgram(prog);
+
+            const buf = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+            const aPos = gl.getAttribLocation(prog, 'aPos');
+            gl.enableVertexAttribArray(aPos);
+            gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+            const uRes = gl.getUniformLocation(prog, 'uRes');
+            const uTime = gl.getUniformLocation(prog, 'uTime');
+            const uMouse = gl.getUniformLocation(prog, 'uMouse');
+            const uScroll = gl.getUniformLocation(prog, 'uScroll');
+
+            let mouse = [0.5, 0.5], targetMouse = [0.5, 0.5];
+            window.addEventListener('mousemove', (e) => {
+                targetMouse = [e.clientX / window.innerWidth, 1 - e.clientY / window.innerHeight];
+            });
+
+            function resize() {
+                /* clouds are ultra-soft â€” half CSS resolution is visually
+                   identical after upscale and cuts fill cost ~8x */
+                canvas.width = Math.max(1, Math.round(window.innerWidth * 0.5));
+                canvas.height = Math.max(1, Math.round(window.innerHeight * 0.5));
+                gl.viewport(0, 0, canvas.width, canvas.height);
+            }
+            window.addEventListener('resize', resize);
+            resize();
+
+            let start = performance.now();
+            let lastDraw = -1e9;
+            function frame(now) {
+                requestAnimationFrame(frame);
+                if (now - lastDraw < 32) return; /* ~30fps â€” plenty for slow clouds */
+                lastDraw = now;
+                const t = (now - start) / 1000;
+                mouse[0] += (targetMouse[0] - mouse[0]) * 0.06;
+                mouse[1] += (targetMouse[1] - mouse[1]) * 0.06;
+                gl.uniform2f(uRes, canvas.width, canvas.height);
+                gl.uniform1f(uTime, t);
+                gl.uniform2f(uMouse, mouse[0], mouse[1]);
+                gl.uniform1f(uScroll, window.scrollY || 0);
+                gl.drawArrays(gl.TRIANGLES, 0, 3);
+            }
+            requestAnimationFrame(frame);
+        })();
+
+        
+</script>
 </body>
 </html>
