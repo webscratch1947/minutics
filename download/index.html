@@ -46,19 +46,22 @@ h1{font-family:var(--serif);font-size:clamp(40px,5vw,60px);line-height:1.06;font
 .btn:active{background:var(--raised)}
 
 /* One visual: three real Minutics screens on rotating phones */
-.stage{--slide-x:200px;--exit-x:420px;--slide-z:-80px;--side-ry:-24deg;--side-scale:.84;position:relative;width:100%;max-width:560px;height:480px;justify-self:end;perspective:1200px;perspective-origin:50% 50%;transform-style:preserve-3d}
-@media(max-width:860px){.stage{--slide-x:170px;--exit-x:340px;--slide-z:-60px;--side-ry:-22deg;--side-scale:.8;height:380px;max-width:100%;justify-self:center}}
-.phone{position:absolute;left:50%;top:50%;width:216px;height:432px;border:8px solid #211E1A;border-radius:28px;background:#211E1A;box-shadow:0 12px 28px rgba(31,27,22,.14);transform:translate(-50%,-50%);transform-style:preserve-3d;backface-visibility:hidden;animation:slide 18s linear infinite}
-@media(max-width:860px){.phone{width:160px;height:320px;border-width:6px;border-radius:22px}}
-.phone.b{animation-delay:-6s}.phone.c{animation-delay:-12s}
-@keyframes slide{
-  0%{transform:translate(-50%,-50%) translate3d(0,0,0) rotateY(0deg) scale(1);z-index:3}
-  33.333%{transform:translate(-50%,-50%) translate3d(var(--slide-x),0,var(--slide-z)) rotateY(var(--side-ry)) scale(var(--side-scale));z-index:1}
-  50%{transform:translate(-50%,-50%) translate3d(var(--exit-x),0,var(--slide-z)) rotateY(var(--side-ry)) scale(var(--side-scale));z-index:1}
-  50.01%{transform:translate(-50%,-50%) translate3d(calc(var(--exit-x) * -1),0,var(--slide-z)) rotateY(calc(var(--side-ry) * -1)) scale(var(--side-scale));z-index:1}
-  66.666%{transform:translate(-50%,-50%) translate3d(calc(var(--slide-x) * -1),0,var(--slide-z)) rotateY(calc(var(--side-ry) * -1)) scale(var(--side-scale));z-index:2}
-  100%{transform:translate(-50%,-50%) translate3d(0,0,0) rotateY(0deg) scale(1);z-index:3}
-}
+/* One visual: three phones that rotate in place, like the Jitter template */
+.stage{position:relative;width:100%;height:480px;justify-self:stretch;overflow:hidden;perspective:1400px;transform-style:preserve-3d}
+@media(max-width:860px){.stage{height:380px}}
+.slot{position:absolute;left:50%;top:50%;width:200px;height:400px;margin:-200px 0 0 -100px;transform-style:preserve-3d}
+.slot.left{transform:translateX(-190px) rotateY(24deg) scale(.86)}
+.slot.center{transform:translateX(0)}
+.slot.right{transform:translateX(190px) rotateY(-24deg) scale(.86)}
+@media(max-width:860px){.slot{width:150px;height:300px;margin:-150px 0 0 -75px}.slot.left{transform:translateX(-130px) rotateY(22deg) scale(.84)}.slot.right{transform:translateX(130px) rotateY(-22deg) scale(.84)}}
+.flipper{width:100%;height:100%;transform-style:preserve-3d;animation:flipFront 6s cubic-bezier(.45,0,.55,1) infinite}
+.slot.left .flipper{animation:flipBack 6s cubic-bezier(.45,0,.55,1) -400ms infinite}
+.slot.right .flipper{animation:flipBack 6s cubic-bezier(.45,0,.55,1) -800ms infinite}
+@keyframes flipFront{0%,25%{transform:rotateY(0deg)}50%,75%{transform:rotateY(180deg)}100%{transform:rotateY(360deg)}}
+@keyframes flipBack{0%,25%{transform:rotateY(180deg)}50%,75%{transform:rotateY(360deg)}100%{transform:rotateY(540deg)}}
+.face{position:absolute;inset:0;backface-visibility:hidden;border:8px solid #211E1A;border-radius:28px;background:#211E1A;box-shadow:0 12px 28px rgba(31,27,22,.14)}
+@media(max-width:860px){.face{border-width:6px;border-radius:22px}}
+.face.back{transform:rotateY(180deg)}
 .screen{height:100%;background:var(--surface);border-radius:20px;padding:16px 14px;overflow:hidden;display:flex;flex-direction:column;font-size:11px;line-height:16px;color:var(--secondary)}
 @media(max-width:860px){.screen{border-radius:16px;padding:12px 10px}}
 .notch{width:52px;height:10px;border-radius:6px;background:#211E1A;margin:0 auto 12px;flex:none}
@@ -132,8 +135,37 @@ footer a:hover{color:var(--ink)}
         </div>
       </div>
 
-      <div class="stage" role="img" aria-label="Three Minutics screens rotating: a 24-hour time ledger, a Focus Mode timer, and an hourly value calculator">
-        <div class="phone a" aria-hidden="true"><div class="screen">
+      <div class="stage" role="img" aria-label="Three Minutics phone mockups rotating in place to show the day ledger, Focus Mode and hourly value">
+      <div class="slot left" aria-hidden="true"><div class="flipper">
+        <div class="face front"><div class="screen">
+          <div class="notch"></div>
+          <div class="screen-top"><span class="screen-title">Value of time</span><span class="screen-meta">This month</span></div>
+          <div class="screen-body">
+            <p class="screen-label">Per hour</p>
+            <div class="value-figure">₹189</div>
+            <div class="status-row"><span>Work today</span><span>7h 30m</span></div>
+            <div class="status-row"><span>Next task · 45 min</span><span>₹142</span></div>
+            <div class="status-row"><span>Focus saved</span><span>2h</span></div>
+            <p class="note-line">Based on your monthly income.</p>
+          </div>
+          <div class="screen-foot"><span>Work value</span><b>₹1,418</b></div>
+        </div></div>
+        <div class="face back"><div class="screen">
+          <div class="notch"></div>
+          <div class="screen-top"><span class="screen-title">Focus Mode</span><span class="screen-meta">Session 1</span></div>
+          <div class="screen-body">
+            <p class="screen-label">Time left</p>
+            <div class="focus-time">22:14</div>
+            <div class="status-row"><span><span class="status-dot"></span> Social apps paused</span><span>On</span></div>
+            <div class="status-row"><span>Doom scroll stopped</span><span>On</span></div>
+            <div class="status-row"><span>Calm audio</span><span>On</span></div>
+            <p class="note-line">One session, then a short break.</p>
+          </div>
+          <div class="screen-foot"><span>Today's focus</span><b>2h</b></div>
+        </div></div>
+      </div></div>
+      <div class="slot center" aria-hidden="true"><div class="flipper">
+        <div class="face front"><div class="screen">
           <div class="notch"></div>
           <div class="screen-top"><span class="screen-title">Today</span><span class="screen-meta">3 December</span></div>
           <div class="screen-body">
@@ -152,22 +184,7 @@ footer a:hover{color:var(--ink)}
           </div>
           <div class="screen-foot"><span>Hourly value</span><b class="value">₹189</b></div>
         </div></div>
-
-        <div class="phone b" aria-hidden="true"><div class="screen">
-          <div class="notch"></div>
-          <div class="screen-top"><span class="screen-title">Focus Mode</span><span class="screen-meta">Session 1</span></div>
-          <div class="screen-body">
-            <p class="screen-label">Time left</p>
-            <div class="focus-time">22:14</div>
-            <div class="status-row"><span><span class="status-dot"></span> Social apps paused</span><span>On</span></div>
-            <div class="status-row"><span>Doom scroll stopped</span><span>On</span></div>
-            <div class="status-row"><span>Calm audio</span><span>On</span></div>
-            <p class="note-line">One session, then a short break.</p>
-          </div>
-          <div class="screen-foot"><span>Today's focus</span><b>2h</b></div>
-        </div></div>
-
-        <div class="phone c" aria-hidden="true"><div class="screen">
+        <div class="face back"><div class="screen">
           <div class="notch"></div>
           <div class="screen-top"><span class="screen-title">Value of time</span><span class="screen-meta">This month</span></div>
           <div class="screen-body">
@@ -180,7 +197,42 @@ footer a:hover{color:var(--ink)}
           </div>
           <div class="screen-foot"><span>Work value</span><b>₹1,418</b></div>
         </div></div>
-      </div>
+      </div></div>
+      <div class="slot right" aria-hidden="true"><div class="flipper">
+        <div class="face front"><div class="screen">
+          <div class="notch"></div>
+          <div class="screen-top"><span class="screen-title">Focus Mode</span><span class="screen-meta">Session 1</span></div>
+          <div class="screen-body">
+            <p class="screen-label">Time left</p>
+            <div class="focus-time">22:14</div>
+            <div class="status-row"><span><span class="status-dot"></span> Social apps paused</span><span>On</span></div>
+            <div class="status-row"><span>Doom scroll stopped</span><span>On</span></div>
+            <div class="status-row"><span>Calm audio</span><span>On</span></div>
+            <p class="note-line">One session, then a short break.</p>
+          </div>
+          <div class="screen-foot"><span>Today's focus</span><b>2h</b></div>
+        </div></div>
+        <div class="face back"><div class="screen">
+          <div class="notch"></div>
+          <div class="screen-top"><span class="screen-title">Today</span><span class="screen-meta">3 December</span></div>
+          <div class="screen-body">
+            <p class="screen-label">Your 24 hours</p>
+            <div class="ledger-bar">
+              <i class="s-sleep" style="flex:7"></i><i class="s-work" style="flex:7.5"></i><i class="s-focus" style="flex:2"></i><i class="s-errands" style="flex:1.5"></i><i class="s-scroll" style="flex:1"></i><i class="s-free" style="flex:5"></i>
+            </div>
+            <ul class="ledger-list">
+              <li><span class="swatch s-sleep"></span><span>Sleep</span><b>7h</b></li>
+              <li><span class="swatch s-work"></span><span>Work</span><b>7h 30m</b></li>
+              <li><span class="swatch s-focus"></span><span>Focus</span><b>2h</b></li>
+              <li><span class="swatch s-errands"></span><span>Errands</span><b>1h 30m</b></li>
+              <li><span class="swatch s-scroll"></span><span>Scrolling</span><b>1h</b></li>
+              <li><span class="swatch s-free"></span><span>Free</span><b>5h</b></li>
+            </ul>
+          </div>
+          <div class="screen-foot"><span>Hourly value</span><b class="value">₹189</b></div>
+        </div></div>
+      </div></div>
+      </div>      </div>
     </div>
 
     <div class="dayrule" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
