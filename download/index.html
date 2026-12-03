@@ -46,6 +46,23 @@ h1{font-family:var(--serif);font-size:clamp(40px,5vw,60px);line-height:1.06;font
 .btn:active{background:var(--raised)}
 
 /* One visual: three real Minutics screens on rotating phones */
+.hero-facts{font-family:var(--mono);font-size:12px;line-height:16px;color:var(--muted);margin-bottom:32px}
+.hero-facts span{margin:0 8px;color:var(--line)}
+
+/* Steps */
+.band{margin-top:64px}
+.steps{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:16px;counter-reset:step}
+@media(max-width:860px){.steps{grid-template-columns:1fr}}
+.steps li{border:1px solid var(--line);border-radius:16px;padding:24px;background:var(--surface);counter-increment:step;position:relative}
+.steps li::before{content:counter(step);position:absolute;top:24px;right:24px;font-family:var(--mono);font-size:12px;line-height:16px;color:var(--muted)}
+.steps h3,.tool h3{font-size:15px;line-height:20px;font-weight:500;margin-bottom:8px}
+.steps p,.tool p{font-size:13px;line-height:20px;color:var(--secondary)}
+
+/* Tools */
+.tools{display:grid;grid-template-columns:1fr 1fr;column-gap:64px;row-gap:0}
+@media(max-width:860px){.tools{grid-template-columns:1fr}}
+.tool{padding:20px 0;border-top:1px solid var(--line);max-width:44ch}
+
 /* One visual: five cased Minutics screens sliding through side slots */
 .stage{--radius:320px;position:relative;width:100%;height:680px;justify-self:stretch;overflow:hidden;perspective:1700px;perspective-origin:50% 50%}
 @media(max-width:860px){.stage{--radius:200px;height:520px}}
@@ -144,6 +161,7 @@ footer a:hover{color:var(--ink)}
         <p class="kicker">Android app</p>
         <h1>Know where your 24 hours went.</h1>
         <p class="lede">Minutics tracks your time on the device, shows the real shape of your day, and helps you protect focus. No account, no ads, no tracking.</p>
+        <p class="hero-facts">Android 8+ <span aria-hidden="true">·</span> works offline <span aria-hidden="true">·</span> no login <span aria-hidden="true">·</span> no ads</p>
         <div class="cta">
           <a class="btn btn-primary" href="https://play.google.com/store/apps/details?id=com.minutics.app" target="_blank" rel="noopener">Get it on Google Play</a>
           <a class="btn btn-secondary" href="/download/games/">Play a mini game</a>
@@ -172,6 +190,27 @@ footer a:hover{color:var(--ink)}
         <div class="feature"><h3>Money tools</h3><p>Budget tracker, EMI and compound interest calculators.</p></div>
         <div class="feature"><h3>Daily structure</h3><p>Eat The Frog, routines, Knowledge Gram and streaks.</p></div>
         <div class="feature"><h3>On your device</h3><p>Data stays local. No ads, no tracking, no login.</p></div>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="how-title">
+      <p class="section-label" id="how-title">How it works</p>
+      <ol class="steps">
+        <li><h3>Capture your time</h3><p>One tap starts an activity. Sleep, work, focus and chores fill your 24 hours as you go.</p></li>
+        <li><h3>See the real shape</h3><p>A plain ledger shows where every hour went, and what it cost in rupees.</p></li>
+        <li><h3>Protect what matters</h3><p>Set a Time Waste budget, run a Focus session, and keep the hours you choose.</p></li>
+      </ol>
+    </section>
+
+    <section class="band" aria-labelledby="money-title">
+      <p class="section-label" id="money-title">Money tools</p>
+      <div class="tools">
+        <div class="tool"><h3>Hourly value</h3><p>Price any task in hours and rupees from your income.</p></div>
+        <div class="tool"><h3>Budget tracker</h3><p>Income, expenses and balance in one place.</p></div>
+        <div class="tool"><h3>EMI calculator</h3><p>Loan amount, rate and tenure in clear monthly terms.</p></div>
+        <div class="tool"><h3>Compound interest</h3><p>See how savings grow over time.</p></div>
+        <div class="tool"><h3>Six Jars</h3><p>A simple rule to split income into money jars.</p></div>
+        <div class="tool"><h3>Focus formulas</h3><p>Switch Tax, Parkinson 20%, Ultradian and more.</p></div>
       </div>
     </section>
 
