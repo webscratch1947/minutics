@@ -47,21 +47,24 @@ h1{font-family:var(--serif);font-size:clamp(40px,5vw,60px);line-height:1.06;font
 
 /* One visual: three real Minutics screens on rotating phones */
 /* One visual: five cased Minutics screens sliding through side slots */
-.stage{--x:190px;--out:450px;--tilt:24deg;position:relative;width:100%;height:480px;justify-self:stretch;overflow:hidden;perspective:1400px}
-@media(max-width:860px){.stage{--x:130px;--out:330px;--tilt:18deg;height:380px}}
-.phone{position:absolute;left:50%;top:50%;width:200px;height:400px;margin:0;transform:translate(-50%,-50%);transform-style:preserve-3d;animation:cycle 20s linear infinite}
-.phone.p1{animation-delay:-4s}.phone.p2{animation-delay:-8s}.phone.p3{animation-delay:-12s}.phone.p4{animation-delay:-16s}
-@media(max-width:860px){.phone{width:150px;height:300px}}
-@keyframes cycle{
-  0%,8%{transform:translate(-50%,-50%) translate3d(0,0,0) rotateY(0deg) scale(1);z-index:3}
-  12%,28%{transform:translate(-50%,-50%) translate3d(var(--x),0,-60px) rotateY(calc(var(--tilt) * -1)) scale(.88);z-index:1}
-  32%,48%{transform:translate(-50%,-50%) translate3d(var(--out),0,-100px) rotateY(calc(var(--tilt) * -1)) scale(.8);z-index:1}
-  49%{transform:translate(-50%,-50%) translate3d(var(--out),0,-100px) rotateY(calc(var(--tilt) * -1)) scale(.8);z-index:1}
-  49.01%{transform:translate(-50%,-50%) translate3d(calc(var(--out) * -1),0,-100px) rotateY(var(--tilt)) scale(.8);z-index:1}
-  52%,68%{transform:translate(-50%,-50%) translate3d(calc(var(--x) * -1),0,-60px) rotateY(var(--tilt)) scale(.88);z-index:1}
-  72%,88%{transform:translate(-50%,-50%) translate3d(calc(var(--out) * -1),0,-100px) rotateY(var(--tilt)) scale(.8);z-index:1}
-  92%,100%{transform:translate(-50%,-50%) translate3d(0,0,0) rotateY(0deg) scale(1);z-index:3}
+.stage{--radius:220px;position:relative;width:100%;height:480px;justify-self:stretch;overflow:hidden;perspective:1200px;perspective-origin:50% 50%}
+@media(max-width:860px){.stage{--radius:150px;height:380px}}
+.carousel{position:absolute;left:50%;top:50%;width:200px;height:400px;margin:-200px 0 0 -100px;transform-style:preserve-3d;animation:orbitStep 20s cubic-bezier(.45,0,.2,1) infinite}
+@media(max-width:860px){.carousel{width:150px;height:300px;margin:-150px 0 0 -75px}}
+@keyframes orbitStep{
+  0%,16%{transform:rotateY(0deg)}
+  20%,36%{transform:rotateY(-72deg)}
+  40%,56%{transform:rotateY(-144deg)}
+  60%,76%{transform:rotateY(-216deg)}
+  80%,96%{transform:rotateY(-288deg)}
+  100%{transform:rotateY(-360deg)}
 }
+.phone{position:absolute;inset:0;transform-style:preserve-3d;backface-visibility:hidden}
+.phone.p0{transform:rotateY(0deg) translateZ(var(--radius))}
+.phone.p1{transform:rotateY(72deg) translateZ(var(--radius))}
+.phone.p2{transform:rotateY(144deg) translateZ(var(--radius))}
+.phone.p3{transform:rotateY(216deg) translateZ(var(--radius))}
+.phone.p4{transform:rotateY(288deg) translateZ(var(--radius))}
 .case{position:absolute;inset:0;border:8px solid #211E1A;border-radius:30px;background:#211E1A;box-shadow:0 10px 26px rgba(31,27,22,.16)}
 @media(max-width:860px){.case{border-width:6px;border-radius:24px}}
 .case::before,.case::after{content:"";position:absolute;right:-12px;width:4px;border-radius:2px;background:#211E1A}
@@ -147,12 +150,14 @@ footer a:hover{color:var(--ink)}
         </div>
       </div>
 
-      <div class="stage" role="img" aria-label="Five Minutics app screens in phone cases sliding through tilted side positions">
-        <div class="phone p0" aria-hidden="true"><div class="case"><img src="/download/shots/01-timer.jpg" alt="" width="780" height="1688" loading="eager"></div></div>
-        <div class="phone p1" aria-hidden="true"><div class="case"><img src="/download/shots/02-activity.jpg" alt="" width="780" height="1688" loading="eager"></div></div>
-        <div class="phone p2" aria-hidden="true"><div class="case"><img src="/download/shots/03-lifehub.jpg" alt="" width="780" height="1688" loading="eager"></div></div>
-        <div class="phone p3" aria-hidden="true"><div class="case"><img src="/download/shots/04-journal.jpg" alt="" width="780" height="1688" loading="eager"></div></div>
-        <div class="phone p4" aria-hidden="true"><div class="case"><img src="/download/shots/06-settings.jpg" alt="" width="780" height="1688" loading="eager"></div></div>
+      <div class="stage" role="img" aria-label="Five Minutics app screens in phone cases on a carousel that holds each screen before turning to the next">
+        <div class="carousel">
+          <div class="phone p0" aria-hidden="true"><div class="case"><img src="/download/shots/01-timer.jpg" alt="" width="780" height="1688" loading="eager"></div></div>
+          <div class="phone p1" aria-hidden="true"><div class="case"><img src="/download/shots/02-activity.jpg" alt="" width="780" height="1688" loading="eager"></div></div>
+          <div class="phone p2" aria-hidden="true"><div class="case"><img src="/download/shots/03-lifehub.jpg" alt="" width="780" height="1688" loading="eager"></div></div>
+          <div class="phone p3" aria-hidden="true"><div class="case"><img src="/download/shots/04-journal.jpg" alt="" width="780" height="1688" loading="eager"></div></div>
+          <div class="phone p4" aria-hidden="true"><div class="case"><img src="/download/shots/06-settings.jpg" alt="" width="780" height="1688" loading="eager"></div></div>
+        </div>
       </div>
     </div>
 
