@@ -71,13 +71,13 @@ h1{font-family:var(--serif);font-size:clamp(40px,5vw,60px);line-height:1.06;font
 .detail p{font-size:13px;line-height:20px;color:var(--secondary)}
 
 /* Hero with looping background */
-.hero{position:relative;overflow:hidden;border-radius:16px;margin-bottom:48px;padding:clamp(32px,6vw,72px);min-height:clamp(420px,70vh,680px);display:flex;align-items:center;background:var(--raised)}
+.hero{position:relative;overflow:hidden;border-radius:0;margin:0 calc(50% - 50vw) 48px;width:100vw;padding:clamp(32px,6vw,72px);min-height:100vh;display:flex;align-items:center;background:var(--raised)}
 .hero-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
 .hero::before{content:"";position:absolute;inset:0;background:rgba(247,244,238,.62);z-index:0}
 .hero-inner{position:relative;z-index:1;max-width:560px}
 
 /* Separate mockup section */
-.mockup{margin-top:64px}
+.mockup{margin-top:64px;position:relative;overflow:hidden;border-radius:16px;padding:clamp(24px,5vw,64px);background:var(--podium,none) center/cover no-repeat;background-image:url(/download/podium.png);background-size:cover;background-position:center}
 .mockup-title{font-family:var(--serif);font-size:24px;line-height:28px;font-weight:400;margin-bottom:8px}
 .mockup-sub{font-size:13px;line-height:20px;color:var(--secondary);max-width:48ch;margin-bottom:32px}
 
