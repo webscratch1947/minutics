@@ -46,17 +46,19 @@ h1{font-family:var(--serif);font-size:clamp(40px,5vw,60px);line-height:1.06;font
 .btn:active{background:var(--raised)}
 
 /* One visual: three real Minutics screens on rotating phones */
-/* One visual: a fixed-spacing track of phones, so they never collide */
-.stage{--uw:200px;--gap:24px;--offset:-83px;--cycle:1344px;position:relative;width:100%;height:480px;justify-self:stretch;overflow:hidden;perspective:1400px}
-@media(max-width:860px){.stage{--uw:150px;--gap:16px;--offset:-78px;--cycle:996px;height:380px}}
-.track{position:absolute;left:var(--offset);top:50%;display:flex;gap:var(--gap);align-items:center;transform:translateY(-50%);transform-style:preserve-3d;animation:trackMove 12s linear infinite}
-@keyframes trackMove{from{transform:translateY(-50%) translateX(0)}to{transform:translateY(-50%) translateX(calc(var(--cycle) * -1))}}
-.unit{position:relative;flex:none;width:var(--uw);height:400px;transform-style:preserve-3d}
-@media(max-width:860px){.unit{height:300px}}
-.u-left{transform:rotateY(26deg) scale(.85)}
-.u-right{transform:rotateY(-26deg) scale(.85)}
-.face{position:absolute;inset:0;border:8px solid #211E1A;border-radius:28px;background:#211E1A;box-shadow:0 12px 28px rgba(31,27,22,.14)}
+/* One visual: three phones orbiting a vertical axis, as in the reference video */
+.stage{--radius:220px;position:relative;width:100%;height:480px;justify-self:stretch;overflow:hidden;perspective:1200px;perspective-origin:50% 50%}
+@media(max-width:860px){.stage{--radius:150px;height:380px}}
+.carousel{position:absolute;left:50%;top:50%;width:200px;height:400px;margin:-200px 0 0 -100px;transform-style:preserve-3d;animation:orbit 4s linear infinite}
+@media(max-width:860px){.carousel{width:150px;height:300px;margin:-150px 0 0 -75px}}
+@keyframes orbit{from{transform:rotateY(0deg)}to{transform:rotateY(360deg)}}
+.phone{position:absolute;inset:0;transform-style:preserve-3d}
+.phone.a{transform:rotateY(0deg) translateZ(var(--radius))}
+.phone.b{transform:rotateY(120deg) translateZ(var(--radius))}
+.phone.c{transform:rotateY(240deg) translateZ(var(--radius))}
+.face{position:absolute;inset:0;backface-visibility:hidden;border:8px solid #211E1A;border-radius:28px;background:#211E1A;box-shadow:0 12px 28px rgba(31,27,22,.14)}
 @media(max-width:860px){.face{border-width:6px;border-radius:22px}}
+.face.back{transform:rotateY(180deg)}
 .screen{height:100%;background:var(--surface);border-radius:20px;padding:16px 14px;overflow:hidden;display:flex;flex-direction:column;font-size:11px;line-height:16px;color:var(--secondary)}
 @media(max-width:860px){.screen{border-radius:16px;padding:12px 10px}}
 .notch{width:52px;height:10px;border-radius:6px;background:#211E1A;margin:0 auto 12px;flex:none}
@@ -108,7 +110,7 @@ footer a:hover{color:var(--ink)}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .intro>*,.stage{animation:rise 400ms var(--ease) both}
 .kicker{animation-delay:0ms}h1{animation-delay:60ms}.lede{animation-delay:120ms}.cta{animation-delay:180ms}.stage{animation-delay:140ms}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.unit.u-left,.unit.u-right{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -130,98 +132,104 @@ footer a:hover{color:var(--ink)}
         </div>
       </div>
 
-      <div class="stage" role="img" aria-label="Three Minutics phones sliding past each other on a fixed track, showing the day ledger, Focus Mode and hourly value">
-        <div class="track">
-        <div class="unit u-left" aria-hidden="true"><div class="face"><div class="screen">
-            <div class="notch"></div>
-            <div class="screen-top"><span class="screen-title">Today</span><span class="screen-meta">3 December</span></div>
-            <div class="screen-body">
-              <p class="screen-label">Your 24 hours</p>
-              <div class="ledger-bar">
-                <i class="s-sleep" style="flex:7"></i><i class="s-work" style="flex:7.5"></i><i class="s-focus" style="flex:2"></i><i class="s-errands" style="flex:1.5"></i><i class="s-scroll" style="flex:1"></i><i class="s-free" style="flex:5"></i>
+      <div class="stage" role="img" aria-label="Three Minutics phones orbiting a vertical axis, turning to show the day ledger, Focus Mode and hourly value">
+        <div class="carousel">
+        <div class="phone a" aria-hidden="true">
+          <div class="face front"><div class="screen">
+              <div class="notch"></div>
+              <div class="screen-top"><span class="screen-title">Today</span><span class="screen-meta">3 December</span></div>
+              <div class="screen-body">
+                <p class="screen-label">Your 24 hours</p>
+                <div class="ledger-bar">
+                  <i class="s-sleep" style="flex:7"></i><i class="s-work" style="flex:7.5"></i><i class="s-focus" style="flex:2"></i><i class="s-errands" style="flex:1.5"></i><i class="s-scroll" style="flex:1"></i><i class="s-free" style="flex:5"></i>
+                </div>
+                <ul class="ledger-list">
+                  <li><span class="swatch s-sleep"></span><span>Sleep</span><b>7h</b></li>
+                  <li><span class="swatch s-work"></span><span>Work</span><b>7h 30m</b></li>
+                  <li><span class="swatch s-focus"></span><span>Focus</span><b>2h</b></li>
+                  <li><span class="swatch s-errands"></span><span>Errands</span><b>1h 30m</b></li>
+                  <li><span class="swatch s-scroll"></span><span>Scrolling</span><b>1h</b></li>
+                  <li><span class="swatch s-free"></span><span>Free</span><b>5h</b></li>
+                </ul>
               </div>
-              <ul class="ledger-list">
-                <li><span class="swatch s-sleep"></span><span>Sleep</span><b>7h</b></li>
-                <li><span class="swatch s-work"></span><span>Work</span><b>7h 30m</b></li>
-                <li><span class="swatch s-focus"></span><span>Focus</span><b>2h</b></li>
-                <li><span class="swatch s-errands"></span><span>Errands</span><b>1h 30m</b></li>
-                <li><span class="swatch s-scroll"></span><span>Scrolling</span><b>1h</b></li>
-                <li><span class="swatch s-free"></span><span>Free</span><b>5h</b></li>
-              </ul>
-            </div>
-            <div class="screen-foot"><span>Hourly value</span><b class="value">₹189</b></div>
-        </div></div></div>
-        <div class="unit u-center" aria-hidden="true"><div class="face"><div class="screen">
-            <div class="notch"></div>
-            <div class="screen-top"><span class="screen-title">Value of time</span><span class="screen-meta">This month</span></div>
-            <div class="screen-body">
-              <p class="screen-label">Per hour</p>
-              <div class="value-figure">₹189</div>
-              <div class="status-row"><span>Work today</span><span>7h 30m</span></div>
-              <div class="status-row"><span>Next task · 45 min</span><span>₹142</span></div>
-              <div class="status-row"><span>Focus saved</span><span>2h</span></div>
-              <p class="note-line">Based on your monthly income.</p>
-            </div>
-            <div class="screen-foot"><span>Work value</span><b>₹1,418</b></div>
-        </div></div></div>
-        <div class="unit u-right" aria-hidden="true"><div class="face"><div class="screen">
-            <div class="notch"></div>
-            <div class="screen-top"><span class="screen-title">Focus Mode</span><span class="screen-meta">Session 1</span></div>
-            <div class="screen-body">
-              <p class="screen-label">Time left</p>
-              <div class="focus-time">22:14</div>
-              <div class="status-row"><span><span class="status-dot"></span> Social apps paused</span><span>On</span></div>
-              <div class="status-row"><span>Doom scroll stopped</span><span>On</span></div>
-              <div class="status-row"><span>Calm audio</span><span>On</span></div>
-              <p class="note-line">One session, then a short break.</p>
-            </div>
-            <div class="screen-foot"><span>Today's focus</span><b>2h</b></div>
-        </div></div></div>
-        <div class="unit u-left" aria-hidden="true"><div class="face"><div class="screen">
-            <div class="notch"></div>
-            <div class="screen-top"><span class="screen-title">Today</span><span class="screen-meta">3 December</span></div>
-            <div class="screen-body">
-              <p class="screen-label">Your 24 hours</p>
-              <div class="ledger-bar">
-                <i class="s-sleep" style="flex:7"></i><i class="s-work" style="flex:7.5"></i><i class="s-focus" style="flex:2"></i><i class="s-errands" style="flex:1.5"></i><i class="s-scroll" style="flex:1"></i><i class="s-free" style="flex:5"></i>
+              <div class="screen-foot"><span>Hourly value</span><b class="value">₹189</b></div>
+          </div></div>
+          <div class="face back"><div class="screen">
+              <div class="notch"></div>
+              <div class="screen-top"><span class="screen-title">Value of time</span><span class="screen-meta">This month</span></div>
+              <div class="screen-body">
+                <p class="screen-label">Per hour</p>
+                <div class="value-figure">₹189</div>
+                <div class="status-row"><span>Work today</span><span>7h 30m</span></div>
+                <div class="status-row"><span>Next task · 45 min</span><span>₹142</span></div>
+                <div class="status-row"><span>Focus saved</span><span>2h</span></div>
+                <p class="note-line">Based on your monthly income.</p>
               </div>
-              <ul class="ledger-list">
-                <li><span class="swatch s-sleep"></span><span>Sleep</span><b>7h</b></li>
-                <li><span class="swatch s-work"></span><span>Work</span><b>7h 30m</b></li>
-                <li><span class="swatch s-focus"></span><span>Focus</span><b>2h</b></li>
-                <li><span class="swatch s-errands"></span><span>Errands</span><b>1h 30m</b></li>
-                <li><span class="swatch s-scroll"></span><span>Scrolling</span><b>1h</b></li>
-                <li><span class="swatch s-free"></span><span>Free</span><b>5h</b></li>
-              </ul>
-            </div>
-            <div class="screen-foot"><span>Hourly value</span><b class="value">₹189</b></div>
-        </div></div></div>
-        <div class="unit u-center" aria-hidden="true"><div class="face"><div class="screen">
-            <div class="notch"></div>
-            <div class="screen-top"><span class="screen-title">Value of time</span><span class="screen-meta">This month</span></div>
-            <div class="screen-body">
-              <p class="screen-label">Per hour</p>
-              <div class="value-figure">₹189</div>
-              <div class="status-row"><span>Work today</span><span>7h 30m</span></div>
-              <div class="status-row"><span>Next task · 45 min</span><span>₹142</span></div>
-              <div class="status-row"><span>Focus saved</span><span>2h</span></div>
-              <p class="note-line">Based on your monthly income.</p>
-            </div>
-            <div class="screen-foot"><span>Work value</span><b>₹1,418</b></div>
-        </div></div></div>
-        <div class="unit u-right" aria-hidden="true"><div class="face"><div class="screen">
-            <div class="notch"></div>
-            <div class="screen-top"><span class="screen-title">Focus Mode</span><span class="screen-meta">Session 1</span></div>
-            <div class="screen-body">
-              <p class="screen-label">Time left</p>
-              <div class="focus-time">22:14</div>
-              <div class="status-row"><span><span class="status-dot"></span> Social apps paused</span><span>On</span></div>
-              <div class="status-row"><span>Doom scroll stopped</span><span>On</span></div>
-              <div class="status-row"><span>Calm audio</span><span>On</span></div>
-              <p class="note-line">One session, then a short break.</p>
-            </div>
-            <div class="screen-foot"><span>Today's focus</span><b>2h</b></div>
-        </div></div></div>
+              <div class="screen-foot"><span>Work value</span><b>₹1,418</b></div>
+          </div></div>
+        </div>
+        <div class="phone b" aria-hidden="true">
+          <div class="face front"><div class="screen">
+              <div class="notch"></div>
+              <div class="screen-top"><span class="screen-title">Focus Mode</span><span class="screen-meta">Session 1</span></div>
+              <div class="screen-body">
+                <p class="screen-label">Time left</p>
+                <div class="focus-time">22:14</div>
+                <div class="status-row"><span><span class="status-dot"></span> Social apps paused</span><span>On</span></div>
+                <div class="status-row"><span>Doom scroll stopped</span><span>On</span></div>
+                <div class="status-row"><span>Calm audio</span><span>On</span></div>
+                <p class="note-line">One session, then a short break.</p>
+              </div>
+              <div class="screen-foot"><span>Today's focus</span><b>2h</b></div>
+          </div></div>
+          <div class="face back"><div class="screen">
+              <div class="notch"></div>
+              <div class="screen-top"><span class="screen-title">Today</span><span class="screen-meta">3 December</span></div>
+              <div class="screen-body">
+                <p class="screen-label">Your 24 hours</p>
+                <div class="ledger-bar">
+                  <i class="s-sleep" style="flex:7"></i><i class="s-work" style="flex:7.5"></i><i class="s-focus" style="flex:2"></i><i class="s-errands" style="flex:1.5"></i><i class="s-scroll" style="flex:1"></i><i class="s-free" style="flex:5"></i>
+                </div>
+                <ul class="ledger-list">
+                  <li><span class="swatch s-sleep"></span><span>Sleep</span><b>7h</b></li>
+                  <li><span class="swatch s-work"></span><span>Work</span><b>7h 30m</b></li>
+                  <li><span class="swatch s-focus"></span><span>Focus</span><b>2h</b></li>
+                  <li><span class="swatch s-errands"></span><span>Errands</span><b>1h 30m</b></li>
+                  <li><span class="swatch s-scroll"></span><span>Scrolling</span><b>1h</b></li>
+                  <li><span class="swatch s-free"></span><span>Free</span><b>5h</b></li>
+                </ul>
+              </div>
+              <div class="screen-foot"><span>Hourly value</span><b class="value">₹189</b></div>
+          </div></div>
+        </div>
+        <div class="phone c" aria-hidden="true">
+          <div class="face front"><div class="screen">
+              <div class="notch"></div>
+              <div class="screen-top"><span class="screen-title">Value of time</span><span class="screen-meta">This month</span></div>
+              <div class="screen-body">
+                <p class="screen-label">Per hour</p>
+                <div class="value-figure">₹189</div>
+                <div class="status-row"><span>Work today</span><span>7h 30m</span></div>
+                <div class="status-row"><span>Next task · 45 min</span><span>₹142</span></div>
+                <div class="status-row"><span>Focus saved</span><span>2h</span></div>
+                <p class="note-line">Based on your monthly income.</p>
+              </div>
+              <div class="screen-foot"><span>Work value</span><b>₹1,418</b></div>
+          </div></div>
+          <div class="face back"><div class="screen">
+              <div class="notch"></div>
+              <div class="screen-top"><span class="screen-title">Focus Mode</span><span class="screen-meta">Session 1</span></div>
+              <div class="screen-body">
+                <p class="screen-label">Time left</p>
+                <div class="focus-time">22:14</div>
+                <div class="status-row"><span><span class="status-dot"></span> Social apps paused</span><span>On</span></div>
+                <div class="status-row"><span>Doom scroll stopped</span><span>On</span></div>
+                <div class="status-row"><span>Calm audio</span><span>On</span></div>
+                <p class="note-line">One session, then a short break.</p>
+              </div>
+              <div class="screen-foot"><span>Today's focus</span><b>2h</b></div>
+          </div></div>
+        </div>
         </div>
       </div>
     </div>
