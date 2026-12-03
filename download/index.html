@@ -47,10 +47,10 @@ h1{font-family:var(--serif);font-size:clamp(40px,5vw,60px);line-height:1.06;font
 
 /* One visual: three real Minutics screens on rotating phones */
 /* One visual: five cased Minutics screens sliding through side slots */
-.stage{--radius:280px;position:relative;width:100%;height:600px;justify-self:stretch;overflow:hidden;perspective:1500px;perspective-origin:50% 50%}
-@media(max-width:860px){.stage{--radius:190px;height:480px}}
-.carousel{position:absolute;left:50%;top:50%;width:240px;height:480px;margin:-240px 0 0 -120px;transform-style:preserve-3d;animation:orbitStep 20s cubic-bezier(.45,0,.2,1) infinite}
-@media(max-width:860px){.carousel{width:200px;height:400px;margin:-200px 0 0 -100px}}
+.stage{--radius:320px;position:relative;width:100%;height:680px;justify-self:stretch;overflow:hidden;perspective:1700px;perspective-origin:50% 50%}
+@media(max-width:860px){.stage{--radius:220px;height:520px}}
+.carousel{position:absolute;left:50%;top:50%;width:280px;height:560px;margin:-280px 0 0 -140px;transform-style:preserve-3d;animation:orbitStep 20s cubic-bezier(.45,0,.2,1) infinite}
+@media(max-width:860px){.carousel{width:300px;height:600px;margin:-300px 0 0 -150px}}
 @keyframes orbitStep{
   0%,16%{transform:rotateY(0deg)}
   20%,36%{transform:rotateY(-72deg)}
@@ -66,7 +66,7 @@ h1{font-family:var(--serif);font-size:clamp(40px,5vw,60px);line-height:1.06;font
 .phone.p3{transform:rotateY(216deg) translateZ(var(--radius))}
 .phone.p4{transform:rotateY(288deg) translateZ(var(--radius))}
 .case{position:absolute;inset:0;border:8px solid #211E1A;border-radius:30px;background:#211E1A;box-shadow:0 10px 26px rgba(31,27,22,.16);transform-style:flat;backface-visibility:hidden;-webkit-backface-visibility:hidden}
-@media(max-width:860px){.case{border-width:6px;border-radius:24px}}
+@media(max-width:860px){.case{border-width:5px;border-radius:22px}}
 .case::before,.case::after{content:"";position:absolute;right:-12px;width:4px;border-radius:2px;background:#211E1A}
 .case::before{top:88px;height:44px}.case::after{top:144px;height:28px}
 .case img{display:block;width:100%;height:100%;object-fit:cover;border-radius:22px;backface-visibility:hidden;image-rendering:-webkit-optimize-contrast}
