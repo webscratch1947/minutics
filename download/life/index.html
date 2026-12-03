@@ -71,7 +71,8 @@ body{font-family:Inter,ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
 @media(max-width:600px){body{padding:0}.tablet{max-width:none;height:100vh;border-radius:0;padding:0}.screen{border-radius:0}.thread{padding:18px 16px}.replies{padding:0 16px 6px}.head,.foot{padding-left:16px;padding-right:16px}.msg{max-width:86%}.q{font-size:17px}.rstats b{font-size:16px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .cam{display:none}.tablet{box-shadow:none;border:1px solid var(--line);border-radius:16px;padding:8px}.screen{border-radius:10px}.foot a{font-size:.875rem;color:var(--ink)}.foot button{font-size:.875rem}.head .tally span,.stamp,.barlabel,.report-top span,.rstats span{text-transform:none;letter-spacing:normal}.reply:hover{transform:none}@media(max-width:600px){.tablet{border:0;border-radius:0;padding:0}.screen{border-radius:0}}
-.salary-row{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(2,minmax(0,1fr));gap:8px;align-items:end}.salary-row label{display:grid;gap:4px;min-width:0;font-size:.8125rem;font-weight:600}.salary-row input{width:100%;appearance:textfield;-moz-appearance:textfield;padding:10px 8px}.salary-row input::-webkit-inner-spin-button,.salary-row input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.salary-row button{grid-column:1/-1}.report-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.report-actions button{padding:8px;justify-content:center}.hintline textarea{display:block;width:100%;resize:vertical;margin-top:4px}.rstats b{overflow-wrap:anywhere}.msg:has(.report){max-width:100%}</style>
+.salary-row{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(2,minmax(0,1fr));gap:8px;align-items:end}.salary-row label{display:grid;gap:4px;min-width:0;font-size:.8125rem;font-weight:600}.salary-row input{width:100%;appearance:textfield;-moz-appearance:textfield;padding:10px 8px}.salary-row input::-webkit-inner-spin-button,.salary-row input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}.salary-row button{grid-column:1/-1}.report-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.report-actions button{padding:8px;justify-content:center}.hintline textarea{display:block;width:100%;resize:vertical;margin-top:4px}.rstats b{overflow-wrap:anywhere}.msg:has(.report){max-width:100%}#new{font-weight:600;background:var(--ink,#1F1B16);color:#fff;border-color:transparent}#new:hover{filter:none;background:#332E26}
+</style>
 </head>
 <body>
 <div class="tablet">
@@ -257,7 +258,7 @@ body{font-family:Inter,ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
       '<div class="rstats"><div><b>'+duration(hrs)+'</b><span>spent</span></div><div><b>'+money(rs)+'</b><span>value lost</span></div><div><b>'+s+'</b><span>life score</span></div></div>'+
       '<div class="report-note">'+money(earnedHourly)+'/paid hour · '+money(hourly)+'/hour across 24 hours</div></div>';
     bot(html);
-    replies.innerHTML='<div class="report-actions"><button class="reply primary" id="share">Share image</button><button class="reply" id="copy-report">Copy report text</button><button class="reply" id="new">New round</button></div><p class="hintline" id="share-status" role="status"></p>';
+    replies.innerHTML='<div class="report-actions"><button class="reply primary" id="share">Share image</button><button class="reply" id="new">New round</button></div><p class="hintline" id="share-status" role="status"></p>';
     var text='Minutics Life Report: '+s+'/100 ('+g+'). Time spent: '+duration(hrs)+'. Cost: '+money(rs)+'.';
     var share=$('share'), status=$('share-status'), imageBlob=null;
     share.disabled=true;
@@ -265,7 +266,7 @@ body{font-family:Inter,ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
       if(!share.isConnected)return;
       imageBlob=blob;
       share.disabled=!blob;
-      if(!blob)status.textContent='Image unavailable. You can still copy the report text.';
+      if(!blob)status.textContent='Image unavailable.';
     });
     $('new').addEventListener('click',function(){clear();intro()});
     function downloadImage(){
@@ -285,20 +286,7 @@ body{font-family:Inter,ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
       }
       downloadImage();
     });
-    $('copy-report').addEventListener('click',async function(){
-      try{
-        await navigator.clipboard.writeText(text);
-        status.textContent='Report text copied.';
-      }catch(error){
-        var field=document.createElement('textarea');
-        field.value=text;field.readOnly=true;field.setAttribute('aria-label','Report text');
-        status.textContent="";status.appendChild(field);field.focus();field.select();
-        var copied=false;
-        try{copied=document.execCommand('copy')}catch(copyError){}
-        if(copied){status.textContent='Report text copied.';$('copy-report').focus()}
-        else status.insertBefore(document.createTextNode("Select and copy your report text. "),field);
-      }
-    });
+    
   }
   $('restart').addEventListener('click',function(){clear();intro()});
   document.addEventListener('keydown',function(e){
