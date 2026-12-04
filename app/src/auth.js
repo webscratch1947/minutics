@@ -441,6 +441,7 @@ function reconcileStorage(user) {
   var marker = getMarker();
   if (user) {
     var wasSignup = _justSignedUp;
+  if (wasSignup) startEmailVerification(user);
     _justSignedUp = false;
     if (marker === user.uid) return false;
     if (marker) { /* switching A → B while A's data is live */
@@ -2146,6 +2147,25 @@ function flushPendingReferral(user) {
       });
     }).catch(function () {});
   } catch (e) {}
+}
+
+function startEmailVerification(user){
+  try{
+    if(!user||!LTAuth.getToken) return;
+    LTAuth.getToken().then(function(tok){
+      if(!tok) return;
+      fetch(apiOrigin()+'/api/session',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({mode:'verify-send'})}).then(function(){
+        var code=null;
+        try{ code=window.prompt('Enter the 6-digit code emailed to you'); }catch(e){ code=null; }
+        if(!code) return;
+        return fetch(apiOrigin()+'/api/session',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({mode:'verify-email',code:code})}).then(function(r){
+          if(!r.ok) return;
+          /* email now verified: count any pending referral */
+          return fetch(apiOrigin()+'/api/session',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({mode:'referral-qualify'})});
+        });
+      }).catch(function(){});
+    }).catch(function(){});
+  }catch(e){}
 }
 
 function handleAuthUser(user) {
