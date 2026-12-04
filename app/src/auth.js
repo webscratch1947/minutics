@@ -1742,6 +1742,7 @@ function renderSignupCodeGate(user, email, password, codeSent) {
   var back = gate.querySelector("#lt-verify-back");
   var retryAfter = 0;
   var busy = false;
+  var resendTimer;
 
   function setLoading(loading) {
     busy = loading;
@@ -1753,10 +1754,18 @@ function renderSignupCodeGate(user, email, password, codeSent) {
   }
 
   function showSent() {
-    note.textContent = "Code sent to " + email + ". Check spam if it doesn't arrive.";
+    note.textContent = "Code sent to " + email + ". Use the newest email if you requested another code.";
     retryAfter = Date.now() + 60000;
-    resend.disabled = true;
-    setTimeout(function () { if (gate.isConnected && !busy) resend.disabled = false; }, 60000);
+    clearInterval(resendTimer);
+    function updateResend() {
+      var seconds = Math.max(0, Math.ceil((retryAfter - Date.now()) / 1000));
+      if (!gate.isConnected || !seconds) clearInterval(resendTimer);
+      if (!gate.isConnected || busy) return;
+      resend.textContent = seconds ? "Resend code (" + seconds + " sec)" : "Resend code";
+      resend.disabled = seconds > 0;
+    }
+    resendTimer = setInterval(updateResend, 1000);
+    updateResend();
   }
 
   _gateSetLoadingFn = setLoading;
@@ -1798,7 +1807,6 @@ function renderSignupCodeGate(user, email, password, codeSent) {
       doCognitoLogin(email, password);
     });
   });
-  input.focus();
 }
 
 function renderForgotGate() {
@@ -2069,6 +2077,9 @@ function friendlyError(err) {
   }
   if (code === "CodeMismatchException") return "That code didn't match — check your email and try again.";
   if (code === "ExpiredCodeException") return "That code expired — request a new one.";
+  if (code === "CodeDeliveryFailureException" || code === "UnexpectedLambdaException" || code === "UserLambdaValidationException") {
+    return "We couldn't send the code. Wait a moment and try Resend code.";
+  }
   if (code === "UserNotFoundException" || code === "NotAuthorizedException") return "Incorrect email or password.";
   if (code === "PasswordResetRequiredException") return "This account needs a password reset first — use Forgot password.";
   if (code === "LimitExceededException" || code === "TooManyRequestsException" || code === "TooManyFailedAttemptsException") {

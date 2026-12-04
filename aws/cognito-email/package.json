@@ -1,0 +1,8 @@
+{
+  "name": "minutics-cognito-email",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@aws-crypto/client-node": "^4.2.1"
+  }
+}

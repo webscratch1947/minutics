@@ -361,7 +361,7 @@ function resetMail(code) {
     html: body,
   };
 }
-async function sendResetEmail(to, code) {
+async function sendBrevoMail(to, message) {
   /* Dynamic import: the mailer only loads when a code actually goes out,
      keeping every other call to this function cheap to start. */
   const nodemailer = (await import("nodemailer")).default;
@@ -378,8 +378,54 @@ async function sendResetEmail(to, code) {
     greetingTimeout: 8000,
     socketTimeout: 12000,
   });
-  await transport.sendMail(Object.assign({ to }, resetMail(code)));
+  await transport.sendMail({ ...message, to });
 }
+
+function sendResetEmail(to, code) {
+  return sendBrevoMail(to, resetMail(code));
+}
+
+async function handleCognitoEmail(req, body, res) {
+  const secret = process.env.MINUTICS_COGNITO_MAIL_SECRET;
+  const signature = req.headers["x-minutics-mail-signature"];
+  const { email, code, purpose, issuedAt } = body;
+  if (!secret || typeof signature !== "string" || !/^[a-f0-9]{64}$/.test(signature)
+      || !Number.isSafeInteger(issuedAt) || Math.abs(Date.now() - issuedAt) > 120_000
+      || typeof email !== "string" || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+      || typeof code !== "string" || !code || code.length > 256 || !Object.hasOwn(cognitoMailSubjects, purpose)) {
+    res.status(401).json({ ok: false });
+    return;
+  }
+  const expected = crypto.createHmac("sha256", secret).update(JSON.stringify([email, code, purpose, issuedAt])).digest();
+  if (!crypto.timingSafeEqual(expected, Buffer.from(signature, "hex"))) {
+    res.status(401).json({ ok: false });
+    return;
+  }
+  const sender = process.env.BREVO_SENDER_EMAIL || process.env.BREVO_RESET_FROM;
+  if (!sender || !process.env.BREVO_SMTP_KEY) {
+    res.status(503).json({ ok: false });
+    return;
+  }
+  const subject = cognitoMailSubjects[purpose];
+  const text = purpose === "invite"
+    ? "Your temporary Minutics password is " + code + ". Sign in with it to choose a new password."
+    : "Your Minutics code is " + code + ". Enter it in the app. If you requested a new code, use the latest email.";
+  try {
+    await sendBrevoMail({ address: email, name: "" }, { from: sender, subject, text });
+    res.status(200).json({ ok: true });
+  } catch (err) {
+    console.error("Cognito email delivery failed", err.code || err.name);
+    res.status(502).json({ ok: false });
+  }
+}
+
+const cognitoMailSubjects = {
+  signup: "Verify your Minutics email",
+  reset: "Your Minutics password reset code",
+  signin: "Your Minutics sign-in code",
+  email: "Confirm your Minutics email",
+  invite: "Your Minutics invitation",
+};
 
 async function handleForgotSend(body, res) {
   const email = typeof body.email === "string" ? body.email.trim() : "";
@@ -870,6 +916,7 @@ export default async function handler(req, res) {
   let body = req.body;
   if (typeof body === "string") { try { body = JSON.parse(body); } catch { body = null; } }
   body = body || {};
+  if (req.method === "POST" && body.mode === "cognito-email") { await handleCognitoEmail(req, body, res); return; }
   if (req.method === "POST" && body.mode === "forgot-send") { await handleForgotSend(body, res); return; }
   if (req.method === "POST" && body.mode === "forgot-verify") { await handleForgotVerify(body, res); return; }
   if (req.method === "POST" && body.mode === "set-password") {
