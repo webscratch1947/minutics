@@ -1,18 +1,8 @@
 /* ══════════════════════════════════════════════════════════════════════════
    Lifetime — AWS Cognito Authentication Gate (identity moved off Firebase)
-   Email/password sign-up, login and password reset all run against the
-   Minutics Cognito user pool. SIGNUP HAS NO EMAIL VERIFICATION: signups
-   are confirmed instantly by the pool (no code, no email) and the verify
-   screen no longer exists anywhere. Password reset DOES email a 6-digit
-   code (owner's call — it's the one thing standing between a stranger
-   and someone's account): "forgot-send" mails the code through Brevo,
-   "forgot-verify" (code + new password) sets the password server-side,
-   and the fresh password logs the user straight in. No
-   user data is
-   stored in Cognito — auth is identity-only. All app data (activities,
-   budget, tasks, etc.) stays exactly where it already lived: on this
-   device.
-
+   Cognito confirms new accounts with an emailed code before sign-in.
+   Password reset uses the separate Brevo-backed forgot-password flow.
+   App data stays on this device.
    Sessions: Cognito hands out a short-lived access/ID token pair plus a
    refresh token valid for 365 days. Every launch and every token read goes
    through getSession(), which silently refreshes with the refresh token
@@ -441,7 +431,6 @@ function reconcileStorage(user) {
   var marker = getMarker();
   if (user) {
     var wasSignup = _justSignedUp;
-  if (wasSignup) startEmailVerification(user);
     _justSignedUp = false;
     if (marker === user.uid) return false;
     if (marker) { /* switching A → B while A's data is live */
@@ -942,7 +931,7 @@ function injectStyles() {
     }
     .lt-auth-tab.lt-auth-tab-on { color: #111827; font-weight: 700; }
     /* fields with static label above the value (Rotta style) */
-    #lt-auth-form, #lt-forgot-form { display: block; margin-top: 16px; }
+    #lt-auth-form, #lt-forgot-form, #lt-verify-form { display: block; margin-top: 16px; }
     .lt-auth-field {
       display: flex; align-items: center; gap: 12px;
       /* Purple border BY DEFAULT (owner: "boxes become purple only when I
@@ -1393,6 +1382,9 @@ function renderGate(mode) {
 
   function setLoading(loading) {
     submitBtn.disabled = loading;
+    tabLogin.disabled = loading;
+    tabSignup.disabled = loading;
+    if (forgotLink) forgotLink.disabled = loading;
     submitBtn.classList.toggle("lt-auth-loading", loading);
     submitLabel.textContent = loading
       ? (isSignup ? "Signing up..." : "Logging in...")
@@ -1417,7 +1409,6 @@ function renderGate(mode) {
 
     if (isSignup) {
             try { var _ref=readReferralCode(); if(_ref) sessionStorage.setItem('lt_pending_referral',_ref); }catch(e){}
-      _justSignedUp = true;
       cognitoSignUp(email, password);
     } else {
       cognitoLogin(email, password);
@@ -1426,8 +1417,7 @@ function renderGate(mode) {
   });
 }
 
-/* ── Cognito flows: sign-up → instant auto-login (NO email verification);
-   direct login; forgot-password via an emailed 6-digit code ──── */
+/* ── Cognito signup and login ──── */
 var _gateSetLoadingFn = null;
 function gateSetLoading(loading) {
   try { if (_gateSetLoadingFn) _gateSetLoadingFn(loading); } catch (e) {}
@@ -1447,46 +1437,32 @@ function readReferralCode() {
 }
 
 function cognitoSignUp(email, password) {
-  try {
-    _cogPool.signUp(email, password, [{ Name: "email", Value: email }], null, function (err, result) {
-      if (err) {
-        _justSignedUp = false;
-        gateSetLoading(false);
-        if (err && (err.code || err.name) === "UsernameExistsException") {
-          /* The email already has an account — there is no verification
-             step anymore, so this is NEVER a "enter the code" screen: the
-             honest, actionable answer is "log in instead". */
-          showError(friendlyError(err));
-          return;
-        }
-        showError(friendlyError(err));
-        return;
-      }
-      /* Cognito now enforces REAL email verification (PreSignUp autoConfirm
-         off; CONFIRM_WITH_CODE dispatches a real 6-digit code to the email on
-         sign-up). A brand-new signup therefore lands CONFIRMED_REQUIRED, so we
-         confirm through that emailed code before logging in - same smooth UX,
-         now with a legitimate proof step behind it. */
-      _justSignedUp = true;
-      var _confUser = result && result.user;
-      var _confCode = null;
-      try { _confCode = window.prompt("Enter the 6-digit code from your email"); } catch (e) { _confCode = null; }
-      if (_confUser && _confCode) {
-        _confUser.confirmRegistration(_confCode, false, function (err2) {
-          if (err2) { _justSignedUp = false; gateSetLoading(false); showError(friendlyError(err2)); return; }
-          cognitoLogin(email, password);
-        });
-        return;
-      }
-      /* No code available (prompt blocked / cancelled) - bail out of the
-         auto-login and let the gate ask for the code again on next submit. */
-      cognitoLogin(email, password);
-    });
-  } catch (e) {
-    _justSignedUp = false;
+  var gate = document.getElementById("lt-auth-gate");
+  _cogPool.signUp(email, password, [{ Name: "email", Value: email }], null, function (err, result) {
+    if (!gate.isConnected) return;
     gateSetLoading(false);
-    showError("Something went wrong. Please try again.");
-  }
+    if (err) {
+      var code = err.code || err.name;
+      if (code === "UsernameExistsException") {
+        _gateDraft.email = email;
+        renderGate("login");
+        showError("An account already exists for this email. Log in to continue or finish verification.");
+        return;
+      }
+      if (code === "CodeDeliveryFailureException") {
+        renderSignupCodeGate(new CognitoUser({ Username: email, Pool: _cogPool }), email, password, false);
+        showError("The code could not be sent. Try Resend code.");
+        return;
+      }
+      showError(friendlyError(err));
+      return;
+    }
+    if (result.userConfirmed) {
+      showError("Email verification is unavailable right now. Please contact support.");
+      return;
+    }
+    renderSignupCodeGate(result.user, email, password, Boolean(result.codeDeliveryDetails));
+  });
 }
 
 /* Play Store reviewer demo sign-in. Credentials are NOT in this bundle —
@@ -1526,11 +1502,17 @@ function cognitoLogin(email, password) {
 }
 
 function doCognitoLogin(email, password) {
+  var gate = document.getElementById("lt-auth-gate");
+  gateSetLoading(true);
   try {
     var cogUser = new CognitoUser({ Username: email, Pool: _cogPool });
     var details = new AuthenticationDetails({ Username: email, Password: password });
     cogUser.authenticateUser(details, {
       onSuccess: function (session) {
+        if (!gate.isConnected) {
+          cogUser.signOut();
+          return;
+        }
         _cogUser = cogUser;
         rememberAuthEmail(email); /* the address they typed, whatever the token says */
         handleAuthUser(wrapCogUser(cogUser, session));
@@ -1539,9 +1521,11 @@ function doCognitoLogin(email, password) {
       onFailure: function (err) {
         _justSignedUp = false;
         gateSetLoading(false);
-        /* Email verification no longer exists anywhere — an
-           UserNotConfirmedException can only mean an account predating the
-           removal; friendlyError() explains it with NO code language. */
+        if (!gate.isConnected) return;
+        if ((err.code || err.name) === "UserNotConfirmedException") {
+          renderSignupCodeGate(cogUser, email, password, false);
+          return;
+        }
         showError(friendlyError(err));
       },
       newPasswordRequired: function () {
@@ -1702,7 +1686,10 @@ function startStarShow(gate) {
    knowing someone's email can no longer take over their account.
    Signup itself still has NO verification — this code exists only
    here (owner's call, Brevo SMTP, sender info@minutics.com). ────────── */
-function renderForgotGate() {
+var CODE_BACK_ICON = '<svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+var CODE_KEY_ICON = '<svg class="lt-auth-field-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>';
+
+function createCodeGate() {
   injectStyles();
   var existing = document.getElementById("lt-auth-gate");
   if (existing) {
@@ -1712,20 +1699,119 @@ function renderForgotGate() {
   }
   cleanupEnhancementVisuals();
 
-  var MAIL_ICON = '<svg class="lt-auth-field-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>';
-  var LOCK_ICON = '<svg class="lt-auth-field-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>';
-  var KEY_ICON = '<svg class="lt-auth-field-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>';
-  var BACK_ICON = '<svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  var EYE_ICON = '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>';
-  var EYE_OFF_ICON = '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3.98 8.223A10.477 10.477 0 001.934 12c1.292 4.338 5.31 7.5 10.066 7.5.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>';
-
   var gate = document.createElement("div");
   gate.id = "lt-auth-gate";
   gate.style.cssText = "position:fixed;inset:0;z-index:999999;background:hsl(230 40% 16%);color:#111827;font-family:'Geist',-apple-system,sans-serif;opacity:1;visibility:visible;";
+  return gate;
+}
+
+function renderSignupCodeGate(user, email, password, codeSent) {
+  var gate = createCodeGate();
   gate.innerHTML =
     '<div class="lt-auth-darkbg" aria-hidden="true"></div>' +
     '<main class="lt-auth-scr">' +
-      '<button type="button" class="lt-auth-back" id="lt-forgot-back-link" aria-label="Back to login">' + BACK_ICON + '</button>' +
+      '<button type="button" class="lt-auth-back" id="lt-verify-back" aria-label="Back to login">' + CODE_BACK_ICON + '</button>' +
+      '<h1 class="lt-auth-h1">Verify your email</h1>' +
+      '<p class="lt-auth-sub2">Enter the 6-digit code to finish creating your account</p>' +
+      '<section class="lt-auth-card">' +
+        '<div class="lt-auth-error" id="lt-auth-error" role="status"></div>' +
+        '<form id="lt-verify-form" novalidate>' +
+          '<p class="lt-auth-hint" id="lt-verify-note" style="margin:0 0 14px;overflow-wrap:anywhere"></p>' +
+          '<div class="lt-auth-field">' + CODE_KEY_ICON +
+            '<div class="lt-auth-fbody">' +
+              '<label class="lt-auth-flabel" for="lt-verify-code">6-digit code from your email</label>' +
+              '<input type="text" id="lt-verify-code" placeholder="000000" inputmode="numeric" autocomplete="one-time-code" style="letter-spacing:.45em;font-size:17px" required>' +
+            '</div>' +
+          '</div>' +
+          '<button class="lt-auth-submit" id="lt-verify-submit" type="submit">' +
+            '<span class="lt-auth-spinner"></span><span id="lt-verify-label">Verify email</span>' +
+          '</button>' +
+          '<p class="lt-auth-hint" style="margin:14px 0 0;text-align:center">' +
+            '<button type="button" class="lt-auth-forgot" id="lt-verify-resend">Resend code</button>' +
+          '</p>' +
+        '</form>' +
+      '</section>' +
+    '</main>';
+  document.body.appendChild(gate);
+
+  var input = gate.querySelector("#lt-verify-code");
+  var submit = gate.querySelector("#lt-verify-submit");
+  var label = gate.querySelector("#lt-verify-label");
+  var resend = gate.querySelector("#lt-verify-resend");
+  var note = gate.querySelector("#lt-verify-note");
+  var back = gate.querySelector("#lt-verify-back");
+  var retryAfter = 0;
+  var busy = false;
+
+  function setLoading(loading) {
+    busy = loading;
+    back.disabled = loading;
+    submit.disabled = loading;
+    resend.disabled = loading || Date.now() < retryAfter;
+    submit.classList.toggle("lt-auth-loading", loading);
+    label.textContent = loading ? "Verifying..." : "Verify email";
+  }
+
+  function showSent() {
+    note.textContent = "Code sent to " + email + ". Check spam if it doesn't arrive.";
+    retryAfter = Date.now() + 60000;
+    resend.disabled = true;
+    setTimeout(function () { if (gate.isConnected && !busy) resend.disabled = false; }, 60000);
+  }
+
+  _gateSetLoadingFn = setLoading;
+  note.textContent = "Enter the code for " + email + " or request a new one.";
+  if (codeSent) showSent();
+  back.addEventListener("click", function () { renderGate("login"); });
+  input.addEventListener("input", function () { input.value = input.value.replace(/\D/g, "").slice(0, 6); });
+  resend.addEventListener("click", function () {
+    if (busy || Date.now() < retryAfter) return;
+    hideError();
+    setLoading(true);
+    label.textContent = "Verify email";
+    resend.textContent = "Sending...";
+    user.resendConfirmationCode(function (err) {
+      resend.textContent = "Resend code";
+      setLoading(false);
+      if (err) { showError(friendlyError(err)); return; }
+      input.value = "";
+      showSent();
+      input.focus();
+    });
+  });
+  gate.querySelector("#lt-verify-form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    if (busy) return;
+    hideError();
+    if (!/^\d{6}$/.test(input.value)) {
+      showError("Enter the 6-digit code from your email.");
+      return;
+    }
+    setLoading(true);
+    user.confirmRegistration(input.value, false, function (err) {
+      if (err) {
+        setLoading(false);
+        showError(friendlyError(err));
+        return;
+      }
+      _justSignedUp = true;
+      doCognitoLogin(email, password);
+    });
+  });
+  input.focus();
+}
+
+function renderForgotGate() {
+  var MAIL_ICON = '<svg class="lt-auth-field-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>';
+  var LOCK_ICON = '<svg class="lt-auth-field-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>';
+  var EYE_ICON = '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>';
+  var EYE_OFF_ICON = '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3.98 8.223A10.477 10.477 0 001.934 12c1.292 4.338 5.31 7.5 10.066 7.5.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></path></svg>';
+
+  var gate = createCodeGate();
+  gate.innerHTML =
+    '<div class="lt-auth-darkbg" aria-hidden="true"></div>' +
+    '<main class="lt-auth-scr">' +
+      '<button type="button" class="lt-auth-back" id="lt-forgot-back-link" aria-label="Back to login">' + CODE_BACK_ICON + '</button>' +
       '<h1 class="lt-auth-h1">Reset your password</h1>' +
       '<p class="lt-auth-sub2" id="lt-forgot-sub">Enter your email and we\'ll send you a 6-digit code</p>' +
       '<section class="lt-auth-card">' +
@@ -1748,7 +1834,7 @@ function renderForgotGate() {
         /* Step 2 — the code + the new password (hidden until step 1 lands) */
         '<form id="lt-forgot-step2" novalidate style="display:none">' +
           '<p class="lt-auth-hint" id="lt-forgot-sent-note" style="margin:0 0 14px;line-height:1.5"></p>' +
-          '<div class="lt-auth-field">' + KEY_ICON +
+          '<div class="lt-auth-field">' + CODE_KEY_ICON +
             '<div class="lt-auth-fbody">' +
               '<label class="lt-auth-flabel" for="lt-forgot-code">6-digit code from your email</label>' +
               '<input type="text" id="lt-forgot-code" placeholder="000000" inputmode="numeric" autocomplete="one-time-code" maxlength="6" style="letter-spacing:.45em;font-size:17px" required>' +
@@ -1981,7 +2067,6 @@ function friendlyError(err) {
     if (/password/i.test(msg)) return "Password must be 8+ characters with an uppercase letter, a lowercase letter and a number.";
     return "That email address doesn't look right.";
   }
-  if (code === "UserNotConfirmedException") return "This account isn't activated — contact support and we'll switch it on (email verification no longer exists).";
   if (code === "CodeMismatchException") return "That code didn't match — check your email and try again.";
   if (code === "ExpiredCodeException") return "That code expired — request a new one.";
   if (code === "UserNotFoundException" || code === "NotAuthorizedException") return "Incorrect email or password.";
@@ -2162,25 +2247,6 @@ function flushPendingReferral(user) {
       });
     }).catch(function () {});
   } catch (e) {}
-}
-
-function startEmailVerification(user){
-  try{
-    if(!user||!LTAuth.getToken) return;
-    LTAuth.getToken().then(function(tok){
-      if(!tok) return;
-      fetch(apiOrigin()+'/api/session',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({mode:'verify-send'})}).then(function(){
-        var code=null;
-        try{ code=window.prompt('Enter the 6-digit code emailed to you'); }catch(e){ code=null; }
-        if(!code) return;
-        return fetch(apiOrigin()+'/api/session',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({mode:'verify-email',code:code})}).then(function(r){
-          if(!r.ok) return;
-          /* email now verified: count any pending referral */
-          return fetch(apiOrigin()+'/api/session',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({mode:'referral-qualify'})});
-        });
-      }).catch(function(){});
-    }).catch(function(){});
-  }catch(e){}
 }
 
 function handleAuthUser(user) {

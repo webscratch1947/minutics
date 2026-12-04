@@ -52,10 +52,9 @@
 // Part of the Vercel Hobby 12-function budget (kept small on purpose).
 
 import { setCors } from "../lib/cors.js";
-import { sendEmail } from "../lib/email.js";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, GetCommand, UpdateCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
-import { CognitoIdentityProviderClient, AdminGetUserCommand, AdminSetUserPasswordCommand, AdminUpdateUserAttributesCommand, AdminInitiateAuthCommand } from "@aws-sdk/client-cognito-identity-provider";
+import { CognitoIdentityProviderClient, AdminGetUserCommand, AdminSetUserPasswordCommand, AdminInitiateAuthCommand } from "@aws-sdk/client-cognito-identity-provider";
 import crypto from "node:crypto";
 
 /* ── Cognito pool identity (public values, verified against the token) ── */
@@ -402,7 +401,11 @@ async function handleForgotSend(body, res) {
     let uid = null;
     try {
       const got = await cog.send(new AdminGetUserCommand({ UserPoolId: POOL_ID, Username: email }));
-      uid = got && got.Username ? got.Username : email;
+      if (got.UserStatus === "UNCONFIRMED") {
+        res.status(409).json({ ok: false, error: "Verify your email before resetting your password. Return to login to enter or resend your signup code." });
+        return;
+      }
+      uid = got.Username;
     } catch (e) {
       if (e && (e.name || e.Code) === "UserNotFoundException") {
         res.status(404).json({ ok: false, error: "No account with that email — register first." });
@@ -490,7 +493,11 @@ async function handleForgotVerify(body, res) {
     let uid = null;
     try {
       const got = await cog.send(new AdminGetUserCommand({ UserPoolId: POOL_ID, Username: email }));
-      uid = got && got.Username ? got.Username : email;
+      if (got.UserStatus === "UNCONFIRMED") {
+        res.status(409).json({ ok: false, error: "Verify your email before resetting your password. Return to login to enter or resend your signup code." });
+        return;
+      }
+      uid = got.Username;
     } catch (e) {
       if (e && (e.name || e.Code) === "UserNotFoundException") {
         res.status(404).json({ ok: false, error: "No account with that email — register first." });
@@ -679,7 +686,7 @@ async function grantVerifiedPlan(sub, email, verified, productId, purchaseToken,
 
 
 /* ---- referral system (server-side) ---- */
-async function handleReferral(body, res, sub) {
+async function handleReferral(body, res, sub, emailVerified) {
   const db = docClient();
   if (!db) { res.status(503).json({ ok: false, error: "server not configured" }); return; }
   const mode = String(body.mode || "");
@@ -728,7 +735,7 @@ async function handleReferral(body, res, sub) {
       const rel = (await db.send(new GetCommand({ TableName: REFERRALS_TABLE, Key: { referee_uid: sub } }))).Item;
       if (!rel || rel.status !== "pending") { res.status(200).json({ ok: true }); return; }
       const referee = (await db.send(new GetCommand({ TableName: TABLE, Key: { uid: sub } }))).Item || {};
-      if (!referee.emailVerified) { res.status(200).json({ ok: true, skipped: "unverified" }); return; }
+      if (!emailVerified) { res.status(200).json({ ok: true, skipped: "unverified" }); return; }
       await db.send(new UpdateCommand({
         TableName: REFERRALS_TABLE, Key: { referee_uid: sub },
         UpdateExpression: "SET #s = :q, qualifiedAt = :t",
@@ -987,38 +994,10 @@ export default async function handler(req, res) {
   /* ── Cognito path: the MinuticsUsers DynamoDB row is the registry ──── */
   const sub = cognitoPayload.sub;
 
-  /* ---- email verification (app-level, on top of accounts) ---- */
-  if (req.method === "POST" && body.mode === "verify-send") {
-    const db = docClient();
-    const row = db ? ((await db.send(new GetCommand({ TableName: TABLE, Key: { uid: sub } }))).Item || {}) : {};
-    const email = String(row.email || "").trim();
-    if (!email || !email.includes("@")) { res.status(400).json({ ok: false, error: "no email" }); return; }
-    const code = String(crypto.randomInt(100000, 999999));
-    const hash = crypto.createHash("sha256").update(code + "|" + sub).digest("hex");
-    if (db) await db.send(new UpdateCommand({ TableName: TABLE, Key: { uid: sub },
-      UpdateExpression: "SET emailVerifyHash = :h, emailVerifyExp = :e, updatedAt = :t",
-      ExpressionAttributeValues: { ":h": hash, ":e": Date.now() + 10 * 60 * 1000, ":t": Date.now() } }));
-    await sendEmail({ to: email, subject: "Your Minutics verification code",
-      text: "Your Minutics verification code is " + code + ". It expires in 10 minutes.",
-      html: "<p>Your Minutics verification code is <b>" + code + "</b>. It expires in 10 minutes.</p>" });
-    res.status(200).json({ ok: true });
+  if (req.method === "POST" && String(body.mode || "").startsWith("referral-")) {
+    await handleReferral(body, res, sub, cognitoPayload.email_verified === true);
     return;
   }
-  if (req.method === "POST" && body.mode === "verify-email") {
-    const db = docClient();
-    const code = String(body.code || "").trim();
-    const row = db ? ((await db.send(new GetCommand({ TableName: TABLE, Key: { uid: sub } }))).Item || {}) : {};
-    const hash = crypto.createHash("sha256").update(code + "|" + sub).digest("hex");
-    if (!row.emailVerifyHash || row.emailVerifyHash !== hash) { res.status(400).json({ ok: false, error: "invalid code" }); return; }
-    if (!row.emailVerifyExp || Date.now() > Number(row.emailVerifyExp)) { res.status(400).json({ ok: false, error: "expired" }); return; }
-    if (db) await db.send(new UpdateCommand({ TableName: TABLE, Key: { uid: sub },
-      UpdateExpression: "SET emailVerified = :t, updatedAt = :t REMOVE emailVerifyHash, emailVerifyExp",
-      ExpressionAttributeValues: { ":t": true } }));
-    try { await cog.send(new AdminUpdateUserAttributesCommand({ UserPoolId: POOL_ID, Username: String(row.email || ""), UserAttributes: [{ Name: "email_verified", Value: "true" }] })); } catch (e) {}
-    res.status(200).json({ ok: true, emailVerified: true });
-    return;
-  }
-  if (req.method === "POST" && String(body.mode || "").startsWith("referral-")) { await handleReferral(body, res, sub); return; }
   const email = typeof cognitoPayload.email === "string" ? cognitoPayload.email : "";
   const now = Date.now();
 
