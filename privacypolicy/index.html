@@ -61,13 +61,13 @@
   <p>This policy explains what Minutics ("we", "us") collects, how we use it, who we share it with, and the choices you have. It applies to the Minutics Android app and to our website at <a href="https://minutics.com">minutics.com</a>. By using Minutics you agree to this policy.</p>
 
   <h2>1. Who we are</h2>
-  <p>Minutics is operated by the Minutics team. For privacy questions, data requests, or to report a concern, contact <a href="mailto:info@minutics.com">info@minutics.com</a>. We respond to verifiable requests within 30 days.</p>
+  <p>Minutics is operated by the Minutics team. For privacy questions, data requests, or to report a concern, contact <a href="mailto:info@minutics.com">info@minutics.com</a>. For grievances, use the dedicated contact and timelines below.</p>
 
   <h2>2. What we collect, and where it lives</h2>
   <p>We deliberately separate on-device data from server data.</p>
 
   <h3>2.1 Data that stays on your device</h3>
-  <p>The following are saved in your device's local storage and are <strong>not</strong> uploaded to us:</p>
+  <p>The following are stored on your device by default and are not synced to Minutics. If you enable Telegram reports, the report includes the selected totals described in section 2.4.</p>
   <ul>
     <li>Activity names, categories, timers, logged minutes and daily history</li>
     <li>"Eat the Frog" starred tasks, tasks, notes and your free-plan limits</li>
@@ -78,7 +78,7 @@
     <li>Productivity Score inputs and your display/goal preferences</li>
     <li>Your chosen profile picture (stored locally only)</li>
   </ul>
-  <p>Because this data never leaves your phone, uninstalling the app or clearing its data removes it permanently. It does not carry over to another device or another account.</p>
+  <p>Uninstalling the app or clearing its data removes the copy stored on your device. Reports you have already shared may remain with their recipients. Minutics does not sync this history between devices or accounts.</p>
 
   <h3>2.2 Account data (stored with our identity provider)</h3>
   <p>To sign in we use Amazon Web Services Cognito. When you register or log in we handle:</p>
@@ -153,10 +153,11 @@
   <h2>6. Data retention and deletion</h2>
   <ul>
     <li><strong>On-device data:</strong> kept until you delete it in the app or uninstall. Clearing app data removes it immediately.</li>
-    <li><strong>Account and ledger data:</strong> kept while your account is active. Deleting your account via Settings removes the ledger row and marks the account deleted; Cognito deletion is requested at the same time.</li>
+    <li><strong>Account and ledger data:</strong> kept while your account is active. Deleting your account in Settings deletes your Cognito account and requests removal of account fields from the ledger. The ledger retains a deletion marker. Financial receipts and security audit records have separate retention periods.</li>
     <li><strong>Optional Telegram data:</strong> removed from our server when you disconnect the integration; report markers are kept only for the current day to prevent duplicates.</li>
     <li><strong>Reset-code hashes:</strong> expire after 10 minutes and are cleared after a successful reset.</li>
-    <li><strong>Purchase receipts (financial records):</strong> retained for at least 6 years for tax and accounting audit purposes even after account deletion; upon deletion we drop personal identifiers while keeping the financial trail.</li>
+    <li><strong>Admin audit records:</strong> each record expires 180 days after the event. DynamoDB removes expired records automatically.</li>
+    <li><strong>Purchase receipts (financial records):</strong> kept after account deletion for the applicable tax and accounting retention period. Where section 36 of the CGST Act applies, the minimum is 72 months from the due date of the relevant annual return, with longer retention when legally required. Receipts may retain the account identifier, email address and payment references.</li>
   </ul>
   <p>To request deletion of anything we hold, email <a href="mailto:info@minutics.com">info@minutics.com</a> from your account address. We will verify and delete it within 30 days.</p>
 
@@ -189,7 +190,7 @@
   <div class="card">
     <p><strong>Designated Grievance Officer</strong><br/>
     Email: <a href="mailto:grievance@minutics.com">grievance@minutics.com</a><br/>
-    We acknowledge grievance and data-deletion queries within 24 hours and resolve them within 30 days.</p>
+    We acknowledge grievances within 24 hours and resolve them within 7 days of receipt. Email the officer with a description of the issue and the email associated with your account, if applicable.</p>
   </div>
 
   <footer>Minutics. Made to help you see where your time goes — without taking your data with it.<br/>

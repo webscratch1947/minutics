@@ -52,6 +52,7 @@
 // Part of the Vercel Hobby 12-function budget (kept small on purpose).
 
 import { setCors } from "../lib/cors.js";
+import { userLedgerTombstone } from "../lib/user-ledger.js";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, GetCommand, UpdateCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
 import { CognitoIdentityProviderClient, AdminGetUserCommand, AdminSetUserPasswordCommand, AdminInitiateAuthCommand } from "@aws-sdk/client-cognito-identity-provider";
@@ -968,13 +969,7 @@ export default async function handler(req, res) {
       /* Also tombstone the ledger row — an old client's delete must not
          leave a visible ghost in the admin panel either. Best-effort. */
       try {
-        await docClient().send(new UpdateCommand({
-          TableName: TABLE,
-          Key: { uid },
-          UpdateExpression: "SET deletedAt = :t REMOVE #p, email, planSince, deviceId, lastSeenAt, createdAt, updatedAt",
-          ExpressionAttributeNames: { "#p": "plan" },
-          ExpressionAttributeValues: { ":t": Date.now() },
-        }));
+        await docClient().send(new UpdateCommand(userLedgerTombstone(TABLE, uid, Date.now())));
       } catch (e) {
         console.error("legacy ledger cleanup failed:", e && e.name, e && e.message);
       }
@@ -1054,6 +1049,10 @@ export default async function handler(req, res) {
   }
 
   if (!ddbGuard()) {
+    if (mode === "cleanup") {
+      res.status(503).json({ ok: false, error: "Account ledger cleanup is unavailable." });
+      return;
+    }
     /* AWS keys not configured yet (admin panel shows its own banner for
        this): answer honestly so the client stops enforcing instead of
        kicking devices or looping. Auth itself is unaffected.
@@ -1078,15 +1077,11 @@ export default async function handler(req, res) {
        be blockable by IAM. Purchase receipts stay — sales history. */
     if (mode === "cleanup") {
       try {
-        await docClient().send(new UpdateCommand({
-          TableName: TABLE,
-          Key: { uid: sub },
-          UpdateExpression: "SET deletedAt = :t REMOVE #p, email, planSince, deviceId, lastSeenAt, createdAt, updatedAt",
-          ExpressionAttributeNames: { "#p": "plan" },
-          ExpressionAttributeValues: { ":t": now },
-        }));
+        await docClient().send(new UpdateCommand(userLedgerTombstone(TABLE, sub, now)));
       } catch (e) {
         console.error("ledger cleanup failed:", e && e.name, e && e.message);
+        res.status(503).json({ ok: false, error: "Could not clear the account ledger." });
+        return;
       }
       res.status(200).json({ ok: true });
       return;

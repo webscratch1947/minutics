@@ -16,8 +16,33 @@
 
 import crypto from "crypto";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient, ScanCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { DynamoDBDocumentClient, ScanCommand, UpdateCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
 import { CognitoIdentityProviderClient, ListUsersCommand, AdminDeleteUserCommand } from "@aws-sdk/client-cognito-identity-provider";
+
+import { userLedgerTombstone } from "../lib/user-ledger.js";
+
+const AUDIT_RETENTION_SECONDS = 180 * 24 * 60 * 60;
+let auditClient;
+
+async function writeAudit(event) {
+  const now = Date.now();
+  const item = {
+    ...event,
+    id: crypto.randomUUID(),
+    timestamp: new Date(now).toISOString(),
+    expiresAt: Math.floor(now / 1000) + AUDIT_RETENTION_SECONDS,
+  };
+  console.info(JSON.stringify(item));
+  try {
+    auditClient ??= DynamoDBDocumentClient.from(new DynamoDBClient({ region: process.env.AWS_REGION || "ap-south-1" }));
+    await auditClient.send(new PutCommand({
+      TableName: process.env.MINUTICS_AUDIT_TABLE || "MinuticsAuditLogs",
+      Item: item,
+    }));
+  } catch (error) {
+    console.error("audit write failed", error.name);
+  }
+}
 
 const ADMIN_HOST = "admin.minutics.com";
 const COOKIE_NAME = "lt_admin_session";
@@ -318,33 +343,13 @@ export default async function handler(req, res) {
       const passwordOk =
         process.env.ADMIN_PASSWORD && password.length > 0 && safeEqual(password, process.env.ADMIN_PASSWORD);
 
-      /* CERT-In 180-day admin access log (IT Act Sec 70B) - Lambda stdout ->
-         CloudWatch; retention set to 180 days on the log group. */
-      const adminIp =
-        (req.headers && (req.headers["x-forwarded-for"] || req.headers["x-real-ip"])) || (req.query && req.query.ip) || "";
-      console.log(
-        JSON.stringify({
-          event: "ADMIN_LOGIN_ATTEMPT",
-          status: emailOk && passwordOk ? "SUCCESS" : "FAILURE",
-          email: emailOk ? email : email,
-          ip: adminIp,
-          userAgent: (req.headers && req.headers["user-agent"]) || "",
-          timestamp: new Date().toISOString(),
-        })
-      );
-      /* Write audit event to MinuticsAuditLogs (TTL 180 days) */
-      try {
-        const auditTable = process.env.MINUTICS_AUDIT_TABLE || "MinuticsAuditLogs";
-        const auditDoc = DynamoDBDocumentClient.from(
-          new DynamoDBClient({ region: process.env.AWS_REGION || "ap-south-1" })
-        );
-        const expiresAt = Date.now() + 180 * 24 * 60 * 60 * 1000;
-        await auditDoc.send(new PutCommand({
-          TableName: auditTable,
-          Item: { event: "ADMIN_LOGIN_ATTEMPT", ip: adminIp, email: emailOk ? email : "", userAgent: (req.headers && req.headers["user-agent"]) || "", timestamp: new Date().toISOString(), expiresAt },
-        }));
-      } catch (e) { console.error("audit write failed:", e && e.message); }
-
+      await writeAudit({
+        event: "ADMIN_LOGIN_ATTEMPT",
+        status: configured && emailOk && passwordOk ? "SUCCESS" : "FAILURE",
+        email: emailOk ? email : "",
+        ip: (req.headers && (req.headers["x-forwarded-for"] || req.headers["x-real-ip"])) || "",
+        userAgent: (req.headers && req.headers["user-agent"]) || "",
+      });
 
       if (!configured) {
         res.status(503).json({ ok: false, error: "Admin login is not configured on the server yet." });
@@ -402,16 +407,8 @@ export default async function handler(req, res) {
           ExpressionAttributeNames: { "#p": "plan" },
           ExpressionAttributeValues: { ":plan": plan, ":t": now, ":e": email },
         }));
+        await writeAudit({ event: "ADMIN_GIVE_PLAN", adminEmail: session.email, uid, plan });
         res.status(200).json({ ok: true, uid, plan, planSince: now });
-        console.log(
-          JSON.stringify({
-            event: "ADMIN_GIVE_PLAN",
-            adminEmail: session.email,
-            uid,
-            plan,
-            timestamp: new Date().toISOString(),
-          })
-        );
       } catch (e) {
         console.error("give-plan failed:", e && e.name, e && e.message);
         res.status(500).json({
@@ -444,7 +441,6 @@ export default async function handler(req, res) {
         res.status(503).json({ ok: false, error: "AWS is not configured on the server yet." });
         return;
       }
-      let cognitoWarning = null;
       try {
         const cog = new CognitoIdentityProviderClient({ region: process.env.AWS_REGION || "ap-south-1" });
         await cog.send(new AdminDeleteUserCommand({ UserPoolId: USER_POOL_ID, Username: uid }));
@@ -452,10 +448,9 @@ export default async function handler(req, res) {
         const name = (e && (e.name || e.Code)) || "";
         if (name !== "UserNotFoundException") {
           console.error("delete-account: cognito delete failed:", name, e && e.message);
-          /* The panel row goes away either way — say so honestly instead
-             of half-failing; the console can finish the sign-in side. */
-          cognitoWarning = "The user row was cleared, but the sign-in account could not be removed (" +
-            name + "). If it still accepts logins, delete it in the Cognito console.";
+          await writeAudit({ event: "ADMIN_USER_TOMBSTONE", status: "FAILURE", stage: "identity", adminEmail: session.email, uid });
+          res.status(502).json({ ok: false, error: "Could not delete the sign-in account. Try again." });
+          return;
         }
       }
       try {
@@ -466,39 +461,20 @@ export default async function handler(req, res) {
            permission the server key already runs constantly (claim /
            plan / heartbeat), so deletion can never be blocked by IAM.
            readData() hides deletedAt rows immediately. */
-        await client.send(new UpdateCommand({
-          TableName: usersTable,
-          Key: { uid },
-          UpdateExpression: "SET deletedAt = :t REMOVE #p, email, planSince, deviceId, lastSeenAt, createdAt, updatedAt",
-          ExpressionAttributeNames: { "#p": "plan" },
-          ExpressionAttributeValues: { ":t": Date.now() },
-        }));
+        await client.send(new UpdateCommand(userLedgerTombstone(usersTable, uid, Date.now())));
       } catch (e) {
         console.error("delete-account: ledger clear failed:", e && e.name, e && e.message);
+        await writeAudit({ event: "ADMIN_USER_TOMBSTONE", status: "PARTIAL", stage: "ledger", adminEmail: session.email, uid });
         res.status(500).json({ ok: false, error: "Could not clear the user row (" + (e && e.name ? e.name : "error") + ")." });
         return;
       }
-      res.status(200).json({ ok: true, uid, warning: cognitoWarning });
-      console.log(
-        JSON.stringify({
-          event: "ADMIN_USER_TOMBSTONE",
-          adminEmail: session.email,
-          uid,
-          timestamp: new Date().toISOString(),
-        })
-      );
-      /* Write audit event to MinuticsAuditLogs (TTL 180 days) */
-      try {
-        const auditTable = process.env.MINUTICS_AUDIT_TABLE || "MinuticsAuditLogs";
-        const auditDoc = DynamoDBDocumentClient.from(
-          new DynamoDBClient({ region: process.env.AWS_REGION || "ap-south-1" })
-        );
-        const expiresAt = Date.now() + 180 * 24 * 60 * 60 * 1000;
-        await auditDoc.send(new PutCommand({
-          TableName: auditTable,
-          Item: { event: "ADMIN_USER_TOMBSTONE", adminEmail: session.email, uid, timestamp: new Date().toISOString(), expiresAt },
-        }));
-      } catch (e) { console.error("audit write failed:", e && e.message); }
+      await writeAudit({
+        event: "ADMIN_USER_TOMBSTONE",
+        status: "SUCCESS",
+        adminEmail: session.email,
+        uid,
+      });
+      res.status(200).json({ ok: true, uid });
       return;
     }
 
