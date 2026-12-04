@@ -2122,15 +2122,15 @@ function flushPendingReferral(user) {
     if (!code || !user || !LTAuth.getToken) return;
     LTAuth.getToken().then(function (tok) {
       if (!tok) return;
-      fetch(apiOrigin() + '/api/referral', {
+      fetch(apiOrigin() + '/api/session', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
-        body: JSON.stringify({ mode: 'claim', code: code })
+        body: JSON.stringify({ mode: 'referral-claim', code: code })
       }).then(function (r) {
         if (!r.ok) return;
         sessionStorage.removeItem('lt_pending_referral');
-        return fetch(apiOrigin() + '/api/referral', {
+        return fetch(apiOrigin() + '/api/session', {
           method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
-          body: JSON.stringify({ mode: 'qualify' })
+          body: JSON.stringify({ mode: 'referral-qualify' })
         });
       });
     }).catch(function () {});

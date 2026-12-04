@@ -53,7 +53,7 @@
 
 import { setCors } from "../lib/cors.js";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient, GetCommand, UpdateCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
+import { DynamoDBDocumentClient, GetCommand, UpdateCommand, PutCommand, ConditionalCheckFailedException } from "@aws-sdk/lib-dynamodb";
 import { CognitoIdentityProviderClient, AdminGetUserCommand, AdminSetUserPasswordCommand, AdminInitiateAuthCommand } from "@aws-sdk/client-cognito-identity-provider";
 import crypto from "node:crypto";
 
@@ -62,6 +62,10 @@ const POOL_ID = process.env.COGNITO_POOL_ID || "ap-south-1_QAdugNxC2";
 const CLIENT_ID = process.env.COGNITO_CLIENT_ID || "8kq0askdobsj49crut3fg9akf";
 const ISS = "https://cognito-idp.ap-south-1.amazonaws.com/" + POOL_ID;
 const TABLE = process.env.MINUTICS_USERS_TABLE || "MinuticsUsers";
+const REFERRAL_CODES_TABLE = process.env.MINUTICS_REFERRAL_CODES_TABLE || "MinuticsReferralCodes";
+const REFERRALS_TABLE = process.env.MINUTICS_REFERRALS_TABLE || "MinuticsReferrals";
+const REFERRAL_DIGITS = Number(process.env.REFERRAL_CODE_DIGITS || 8);
+const REFERRALS_PER_MONTH = 5;
 
 /* ── Google Play purchase verification (server-side trust boundary) ──────
    A plan must NEVER be granted from a client-supplied boolean/string. The
@@ -672,6 +676,97 @@ async function grantVerifiedPlan(sub, email, verified, productId, purchaseToken,
   return { plan: verified.plan, planSince };
 }
 
+
+/* ---- referral system (server-side) ---- */
+async function handleReferral(body, res, sub) {
+  const db = docClient();
+  if (!db) { res.status(503).json({ ok: false, error: "server not configured" }); return; }
+  const mode = String(body.mode || "");
+  const t = Date.now();
+  try {
+    if (mode === "referral-me" || mode === "referral-register") {
+      const user = (await db.send(new GetCommand({ TableName: TABLE, Key: { uid: sub } }))).Item || {};
+      let code = user.referralCode;
+      if (!code) {
+        for (let i = 0; i < 12 && !code; i++) {
+          const lo = Math.pow(10, REFERRAL_DIGITS - 1);
+          const candidate = String(crypto.randomInt(lo, lo * 10));
+          try {
+            await db.send(new PutCommand({
+              TableName: REFERRAL_CODES_TABLE, Item: { code: candidate, uid: sub, createdAt: t },
+              ConditionExpression: "attribute_not_exists(code)",
+            }));
+            await db.send(new UpdateCommand({
+              TableName: TABLE, Key: { uid: sub },
+              UpdateExpression: "SET referralCode = :c, updatedAt = :t",
+              ConditionExpression: "attribute_not_exists(referralCode)",
+              ExpressionAttributeValues: { ":c": candidate, ":t": t },
+            }));
+            code = candidate;
+          } catch (e) { if (!(e instanceof ConditionalCheckFailedException)) throw e; }
+        }
+      }
+      const fresh = (await db.send(new GetCommand({ TableName: TABLE, Key: { uid: sub } }))).Item || {};
+      res.status(200).json({ ok: true, code, count: Number(fresh.referralCount || 0), rewarded: Number(fresh.referralMonthsGranted || 0) });
+      return;
+    }
+    if (mode === "referral-claim") {
+      const code = String(body.code || "").trim();
+      if (!/^\d+$/.test(code)) { res.status(400).json({ ok: false, error: "invalid code" }); return; }
+      const row = (await db.send(new GetCommand({ TableName: REFERRAL_CODES_TABLE, Key: { code } }))).Item;
+      if (!row || row.uid === sub) { res.status(400).json({ ok: false, error: "invalid code" }); return; }
+      await db.send(new PutCommand({
+        TableName: REFERRALS_TABLE,
+        Item: { referee_uid: sub, referrer_uid: row.uid, code, status: "pending", createdAt: t },
+        ConditionExpression: "attribute_not_exists(referee_uid)",
+      }));
+      res.status(200).json({ ok: true });
+      return;
+    }
+    if (mode === "referral-qualify") {
+      const rel = (await db.send(new GetCommand({ TableName: REFERRALS_TABLE, Key: { referee_uid: sub } }))).Item;
+      if (!rel || rel.status !== "pending") { res.status(200).json({ ok: true }); return; }
+      await db.send(new UpdateCommand({
+        TableName: REFERRALS_TABLE, Key: { referee_uid: sub },
+        UpdateExpression: "SET #s = :q, qualifiedAt = :t",
+        ExpressionAttributeNames: { "#s": "status" },
+        ExpressionAttributeValues: { ":q": "qualified", ":t": t },
+        ConditionExpression: "#s = :p",
+      }));
+      const bumped = await db.send(new UpdateCommand({
+        TableName: TABLE, Key: { uid: rel.referrer_uid },
+        UpdateExpression: "ADD referralCount :one SET updatedAt = :t",
+        ExpressionAttributeValues: { ":one": 1, ":t": t },
+        ReturnValues: "ALL_NEW",
+      }));
+      const attrs = bumped.Attributes || {};
+      const count = Number(attrs.referralCount || 0);
+      const earned = Math.floor(count / REFERRALS_PER_MONTH);
+      const current = Number(attrs.referralMonthsGranted || 0);
+      if (earned > current) {
+        const base = Number(attrs.referralExpiryAt) > t ? Number(attrs.referralExpiryAt) : t;
+        const canSetPlan = !attrs.plan || attrs.plan === "free";
+        await db.send(new UpdateCommand({
+          TableName: TABLE, Key: { uid: rel.referrer_uid },
+          UpdateExpression: canSetPlan
+            ? "SET #p = :basic, planSince = :t, referralExpiryAt = :exp, referralMonthsGranted = :n, updatedAt = :t"
+            : "SET referralExpiryAt = :exp, referralMonthsGranted = :n, updatedAt = :t",
+          ExpressionAttributeNames: { "#p": "plan" },
+          ExpressionAttributeValues: { ":basic": "basic", ":t": t, ":exp": base + 30*24*60*60*1000, ":n": earned },
+          ConditionExpression: "referralMonthsGranted <> :n",
+        }));
+      }
+      res.status(200).json({ ok: true });
+      return;
+    }
+    res.status(400).json({ ok: false, error: "unknown referral mode" });
+  } catch (e) {
+    if (e instanceof ConditionalCheckFailedException) { res.status(409).json({ ok: false, error: "already referred" }); return; }
+    console.error("referral error", e && e.message);
+    res.status(500).json({ ok: false, error: "server error" });
+  }
+}
+
 export default async function handler(req, res) {
   setCors(req, res);
   res.setHeader("Access-Control-Allow-Methods", "POST, DELETE, OPTIONS");
@@ -888,6 +983,7 @@ export default async function handler(req, res) {
 
   /* ── Cognito path: the MinuticsUsers DynamoDB row is the registry ──── */
   const sub = cognitoPayload.sub;
+  if (req.method === "POST" && String(body.mode || "").startsWith("referral-")) { await handleReferral(body, res, sub); return; }
   const email = typeof cognitoPayload.email === "string" ? cognitoPayload.email : "";
   const now = Date.now();
 

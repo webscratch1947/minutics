@@ -11,10 +11,10 @@ export function apiOrigin() {
 async function call(mode, extra, getToken) {
   const tok = typeof getToken === "function" ? await getToken() : null;
   if (!tok) throw new Error("Not signed in");
-  const r = await fetch(apiOrigin() + "/api/referral", {
+  const r = await fetch(apiOrigin() + "/api/session", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok },
-    body: JSON.stringify(Object.assign({ mode }, extra || {})),
+    body: JSON.stringify(Object.assign({ mode: "referral-" + mode }, extra || {})),
   });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || "Request failed");
