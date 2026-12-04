@@ -951,6 +951,7 @@ function injectStyles() {
       padding: 11px 14px; transition: border-color .15s, box-shadow .15s;
     }
     .lt-auth-field + .lt-auth-field { margin-top: 12px; }
+.lt-auth-codeboxes{display:flex;gap:6px;margin-top:6px}.lt-auth-codebox{flex:1;min-width:0;height:44px;text-align:center;border:1.5px solid #4F46E5;border-radius:10px;font-size:18px;font-weight:600;background:#fff;color:#111827;font-family:inherit}.lt-auth-codebox:focus{outline:none;box-shadow:0 0 0 3px rgba(79,70,229,.13)}
     .lt-auth-field:focus-within { border-color: #4F46E5; box-shadow: 0 0 0 4px rgba(79,70,229,.13); }
     .lt-auth-field.lt-auth-invalid { border-color: #dc2626; }
     .lt-auth-field-icon { width: 20px; height: 20px; flex-shrink: 0; color: #4F46E5; pointer-events: none; transition: color .15s; }
@@ -1306,10 +1307,10 @@ function renderGate(mode) {
           '<div class="lt-auth-frow" id="lt-auth-forgot-row" style="display:' + (isSignup ? "none" : "flex") + '">' +
             '<label class="lt-auth-showpw"><input type="checkbox" id="lt-auth-showpw"> Show password</label>' + '<button type="button" class="lt-auth-forgot" id="lt-auth-forgot-link">Forgot password?</button>' +
           '</div>' +
-                    (isSignup ? '<div class="lt-auth-field"><div class="lt-auth-fbody">' +
-            '<label class="lt-auth-flabel" for="lt-auth-referral">Referral code (optional)</label>' +
-            '<input type="text" id="lt-auth-referral" inputmode="numeric" placeholder="8-digit code" autocomplete="off">' +
-          '</div></div>' : '') +
+            (isSignup ? '<div class="lt-auth-referral-field" style="margin-top:18px">' +
+            '<label class="lt-auth-flabel">Referral code (optional)</label>' +
+            '<div class="lt-auth-codeboxes" id="lt-auth-referral">' + '<input type="text" class="lt-auth-codebox" id="lt-auth-referral-1" maxlength="1" inputmode="numeric" autocomplete="off" oninput="window.__refInput(this)" onkeydown="window.__refKey(event,this)" onpaste="window.__refPaste(event,this)">' + '<input type="text" class="lt-auth-codebox" id="lt-auth-referral-2" maxlength="1" inputmode="numeric" autocomplete="off" oninput="window.__refInput(this)" onkeydown="window.__refKey(event,this)" onpaste="window.__refPaste(event,this)">' + '<input type="text" class="lt-auth-codebox" id="lt-auth-referral-3" maxlength="1" inputmode="numeric" autocomplete="off" oninput="window.__refInput(this)" onkeydown="window.__refKey(event,this)" onpaste="window.__refPaste(event,this)">' + '<input type="text" class="lt-auth-codebox" id="lt-auth-referral-4" maxlength="1" inputmode="numeric" autocomplete="off" oninput="window.__refInput(this)" onkeydown="window.__refKey(event,this)" onpaste="window.__refPaste(event,this)">' + '<input type="text" class="lt-auth-codebox" id="lt-auth-referral-5" maxlength="1" inputmode="numeric" autocomplete="off" oninput="window.__refInput(this)" onkeydown="window.__refKey(event,this)" onpaste="window.__refPaste(event,this)">' + '<input type="text" class="lt-auth-codebox" id="lt-auth-referral-6" maxlength="1" inputmode="numeric" autocomplete="off" oninput="window.__refInput(this)" onkeydown="window.__refKey(event,this)" onpaste="window.__refPaste(event,this)">' + '<input type="text" class="lt-auth-codebox" id="lt-auth-referral-7" maxlength="1" inputmode="numeric" autocomplete="off" oninput="window.__refInput(this)" onkeydown="window.__refKey(event,this)" onpaste="window.__refPaste(event,this)">' + '<input type="text" class="lt-auth-codebox" id="lt-auth-referral-8" maxlength="1" inputmode="numeric" autocomplete="off" oninput="window.__refInput(this)" onkeydown="window.__refKey(event,this)" onpaste="window.__refPaste(event,this)">' + '</div>' +
+          '</div>' : '') +
 '<button class="lt-auth-submit" type="submit" id="lt-auth-submit">' +
             '<span class="lt-auth-spinner"></span>' +
             '<span id="lt-auth-submit-label">' + (isSignup ? "Sign up" : "Login") + '</span>' +
@@ -1414,7 +1415,7 @@ function renderGate(mode) {
     setLoading(true);
 
     if (isSignup) {
-      try { var _ref = (document.getElementById('lt-auth-referral') || {}).value || ''; if (_ref.trim()) sessionStorage.setItem('lt_pending_referral', _ref.trim()); } catch (e) {}
+            try { var _ref=readReferralCode(); if(_ref) sessionStorage.setItem('lt_pending_referral',_ref); }catch(e){}
       _justSignedUp = true;
       cognitoSignUp(email, password);
     } else {
@@ -1432,6 +1433,16 @@ function gateSetLoading(loading) {
 }
 function ltPasswordLooksStrong(pw) {
   return pw.length >= 8 && /[a-z]/.test(pw) && /[A-Z]/.test(pw) && /[0-9]/.test(pw);
+}
+
+window.__refInput=function(el){ var v=(el.value||'').replace(/\D/g,'').slice(0,1); el.value=v; if(v){ var n=+el.id.split('-').pop(); var next=document.getElementById('lt-auth-referral-'+(n+1)); if(next) next.focus(); } };
+window.__refKey=function(ev,el){ var n=+el.id.split('-').pop(); if(ev.key==='Backspace'){ if(!el.value){ ev.preventDefault(); var prev=document.getElementById('lt-auth-referral-'+(n-1)); if(prev){ prev.value=''; prev.focus(); } } return; } if(ev.key==='ArrowLeft'){ var p=document.getElementById('lt-auth-referral-'+(n-1)); if(p){ ev.preventDefault(); p.focus(); } return; } if(ev.key==='ArrowRight'){ var x=document.getElementById('lt-auth-referral-'+(n+1)); if(x){ ev.preventDefault(); x.focus(); } return; } };
+window.__refPaste=function(ev,el){ ev.preventDefault(); var digits=((ev.clipboardData&&ev.clipboardData.getData('text'))||'').replace(/\D/g,'').slice(0,8); if(!digits) return; var start=1; for(var k=0;k<digits.length;k++){ var b=document.getElementById('lt-auth-referral-'+(start+k)); if(b) b.value=digits[k]; } var last=document.getElementById('lt-auth-referral-'+Math.min(8,start+digits.length-1)); if(last) last.focus(); };
+
+function readReferralCode() {
+  var code = "";
+  for (var i = 1; i <= 8; i++) { var el = document.getElementById("lt-auth-referral-" + i); if (el) code += (el.value || "").replace(/\D/g, "").slice(0,1); }
+  return code.length === 8 ? code : "";
 }
 
 function cognitoSignUp(email, password) {

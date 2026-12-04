@@ -730,7 +730,7 @@ async function handleReferral(body, res, sub) {
         TableName: REFERRALS_TABLE, Key: { referee_uid: sub },
         UpdateExpression: "SET #s = :q, qualifiedAt = :t",
         ExpressionAttributeNames: { "#s": "status" },
-        ExpressionAttributeValues: { ":q": "qualified", ":t": t },
+        ExpressionAttributeValues: { ":q": "qualified", ":t": t, ":p": "pending" },
         ConditionExpression: "#s = :p",
       }));
       const bumped = await db.send(new UpdateCommand({

@@ -1,4 +1,4 @@
-/* Referral helpers: all state lives server-side (api/referral.js).
+/* Referral helpers: all state lives server-side (api/session.js modes).
    No localStorage source of truth here. */
 
 export function apiOrigin() {
@@ -48,17 +48,38 @@ export function clearPendingReferral() {
   try { sessionStorage.removeItem("lt_pending_referral"); } catch (e) {}
 }
 
-export function referralLink(code) {
-  return "minutics://referral/" + code;
-}
-export function referralWebLink(code) {
-  return "https://minutics.com/download?ref=" + code;
+export function referralLink(code) { return "minutics://referral/" + code; }
+export function referralWebLink(code) { return referralLink(code); }
+
+/* Robust clipboard copy (Android WebView-safe fallback). */
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return !!ok;
+  } catch (e) { return false; }
 }
 
+export async function copyReferralCode(code) { return copyText(String(code || "")); }
+export async function copyReferralLink(code) { return copyText(referralLink(code)); }
+
+/** Share via Android native sheet when available, else navigator.share, else copy. */
 export async function shareReferral(code) {
-  const text = "Track your time with Minutics. Use my referral code " + code + ": " + referralWebLink(code);
+  const text = "Track your time with Minutics. Use my referral code " + code + ". " + referralLink(code);
+  const url = referralLink(code);
+  // Android app exposes a native share sheet
+  try {
+    if (window.AndroidBridge && typeof window.AndroidBridge.shareText === "function") {
+      window.AndroidBridge.shareText("Minutics referral", text);
+      return true;
+    }
+  } catch (e) {}
   if (navigator.share) {
-    try { await navigator.share({ title: "Minutics", text, url: referralWebLink(code) }); return true; } catch (e) { return false; }
+    try { await navigator.share({ title: "Minutics", text, url }); return true; } catch (e) { return false; }
   }
-  try { await navigator.clipboard.writeText(text); return true; } catch (e) { return false; }
+  return copyText(text);
 }

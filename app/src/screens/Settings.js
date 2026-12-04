@@ -10,7 +10,7 @@ import { buildBackup, loadDataFile } from '../lib/dataTransfer.js';
 import { ltAlert, ltConfirmDanger } from '../ui_dialog.js';
 import { CircleCheckBig as eh } from 'lucide-react';
 import { a11yConsented, markA11yConsent, syncA11yConsent } from '../permissions_onboarding.js';
-import { getReferral, shareReferral, referralLink } from '../lib/referral.js';
+import { getReferral, shareReferral, copyReferralCode, copyReferralLink, referralLink } from '../lib/referral.js';
 import { getApp } from 'firebase/app';
 import { getMessaging, getToken, onMessage } from 'firebase/messaging';
 
@@ -898,7 +898,20 @@ export function SettingsScreen() {
                          user id (or nothing) renders no subtitle at all. */
                       (userEmail && userEmail.indexOf("@") !== -1)
                         ? jsx("p", { className: "text-xs text-muted-foreground mt-0.5 truncate", children: userEmail })
-                        : null
+                        : null,
+                      jsx("div", {
+                        className: "flex items-center justify-between gap-2 mt-1",
+                        children: [
+                          jsx("p", { className: "text-xs text-muted-foreground truncate", children: "Referral code: " + (refInfo.code || "...") }),
+                          jsx("button", {
+                            onClick: async function () { if(!refInfo.code)return; var ok=await copyReferralCode(refInfo.code); setRefShareMsg(ok?"Copied":"Copy failed"); setTimeout(function(){ setRefShareMsg(""); },3000); },
+                            className: "rounded-lg bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary active:bg-primary/20 transition shrink-0",
+                            children: "Copy"
+                          })
+                        ]
+                      }),
+                      jsx("p", { className: "text-xs text-muted-foreground mt-1", children: "Referrals done: " + String(refInfo.count || 0) }),
+                      refShareMsg ? jsx("p", { className: "text-xs text-muted-foreground mt-1", children: refShareMsg }) : null
                     ]
                   })
                 ]
@@ -978,39 +991,7 @@ export function SettingsScreen() {
       isPro && jsxs("div", {
         className: "mx-4",
         children: [
-      /* ---- Referral ---- */
-      jsxs("div", {
-        className: "mx-4",
-        children: [
-          jsx(SectionHeader, { children: "Referrals" }),
-          jsx(Card, {
-            children: jsxs(Fragment, {
-              children: [
-                jsx(CardRow, { label: "Your code", desc: refInfo.code || "Loading...", children: null }),
-                jsx(Divider, {}),
-                jsx(CardRow, { label: "Referrals done", desc: String(refInfo.count || 0) + " / 5 toward your next month of Basic", children: null }),
-                jsx(Divider, {}),
-                jsx(CardRow, {
-                  label: "Share",
-                  desc: referralLink(refInfo.code || ""),
-                  children: jsx("button", {
-                    onClick: async function () {
-                      if (!refInfo.code) return;
-                      var ok = await shareReferral(refInfo.code);
-                      setRefShareMsg(ok ? "Link shared" : "Share unavailable");
-                    },
-                    className: "rounded-lg bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary active:bg-primary/20 transition",
-                    children: "Share"
-                  })
-                }),
-                refShareMsg ? jsx("p", { className: "px-4 pb-3 text-xs text-muted-foreground", children: refShareMsg }) : null
-              ]
-            })
-          })
-        ]
-      }),
-
-          jsx(SectionHeader, { children: "Data" }),
+                jsx(SectionHeader, { children: "Data" }),
           jsx(Card, {
             children: jsxs(Fragment, {
               children: [
