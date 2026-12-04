@@ -1297,10 +1297,10 @@ function renderGate(mode) {
           '<div class="lt-auth-frow" id="lt-auth-forgot-row" style="display:' + (isSignup ? "none" : "flex") + '">' +
             '<label class="lt-auth-showpw"><input type="checkbox" id="lt-auth-showpw"> Show password</label>' + '<button type="button" class="lt-auth-forgot" id="lt-auth-forgot-link">Forgot password?</button>' +
           '</div>' +
-            (isSignup ? '<div class="lt-auth-referral-field" style="margin-top:18px">' +
+            '<div class="lt-auth-referral-field" id="lt-auth-referral-field" style="margin-top:18px" ' + (isSignup ? '' : 'hidden') + '>' +
             '<label class="lt-auth-flabel">Referral code (optional)</label>' +
             '<div class="lt-auth-codeboxes" id="lt-auth-referral">' + '<input type="text" class="lt-auth-codebox" id="lt-auth-referral-1" maxlength="1" inputmode="numeric" autocomplete="off" oninput="window.__refInput(this)" onkeydown="window.__refKey(event,this)" onpaste="window.__refPaste(event,this)">' + '<input type="text" class="lt-auth-codebox" id="lt-auth-referral-2" maxlength="1" inputmode="numeric" autocomplete="off" oninput="window.__refInput(this)" onkeydown="window.__refKey(event,this)" onpaste="window.__refPaste(event,this)">' + '<input type="text" class="lt-auth-codebox" id="lt-auth-referral-3" maxlength="1" inputmode="numeric" autocomplete="off" oninput="window.__refInput(this)" onkeydown="window.__refKey(event,this)" onpaste="window.__refPaste(event,this)">' + '<input type="text" class="lt-auth-codebox" id="lt-auth-referral-4" maxlength="1" inputmode="numeric" autocomplete="off" oninput="window.__refInput(this)" onkeydown="window.__refKey(event,this)" onpaste="window.__refPaste(event,this)">' + '<input type="text" class="lt-auth-codebox" id="lt-auth-referral-5" maxlength="1" inputmode="numeric" autocomplete="off" oninput="window.__refInput(this)" onkeydown="window.__refKey(event,this)" onpaste="window.__refPaste(event,this)">' + '<input type="text" class="lt-auth-codebox" id="lt-auth-referral-6" maxlength="1" inputmode="numeric" autocomplete="off" oninput="window.__refInput(this)" onkeydown="window.__refKey(event,this)" onpaste="window.__refPaste(event,this)">' + '<input type="text" class="lt-auth-codebox" id="lt-auth-referral-7" maxlength="1" inputmode="numeric" autocomplete="off" oninput="window.__refInput(this)" onkeydown="window.__refKey(event,this)" onpaste="window.__refPaste(event,this)">' + '<input type="text" class="lt-auth-codebox" id="lt-auth-referral-8" maxlength="1" inputmode="numeric" autocomplete="off" oninput="window.__refInput(this)" onkeydown="window.__refKey(event,this)" onpaste="window.__refPaste(event,this)">' + '</div>' +
-          '</div>' : '') +
+          '</div>' +
 '<button class="lt-auth-submit" type="submit" id="lt-auth-submit">' +
             '<span class="lt-auth-spinner"></span>' +
             '<span id="lt-auth-submit-label">' + (isSignup ? "Sign up" : "Login") + '</span>' +
@@ -1341,6 +1341,7 @@ function renderGate(mode) {
       toSignup ? "new-password" : "current-password";
     document.getElementById("lt-auth-pw-hint").style.display = toSignup ? "block" : "none";
     document.getElementById("lt-auth-forgot-row").style.display = toSignup ? "none" : "flex";
+    document.getElementById("lt-auth-referral-field").hidden = !toSignup;
     document.getElementById("lt-auth-pw-toggle").style.display = toSignup ? "flex" : "none";
     submitLabel.textContent = toSignup ? "Sign up" : "Login";
     hideError();
@@ -1444,14 +1445,11 @@ function cognitoSignUp(email, password) {
     if (err) {
       var code = err.code || err.name;
       if (code === "UsernameExistsException") {
-        _gateDraft.email = email;
-        renderGate("login");
-        showError("An account already exists for this email. Log in to continue or finish verification.");
+        doCognitoLogin(email, password, true);
         return;
       }
       if (code === "CodeDeliveryFailureException") {
         renderSignupCodeGate(new CognitoUser({ Username: email, Pool: _cogPool }), email, password, false);
-        showError("The code could not be sent. Try Resend code.");
         return;
       }
       showError(friendlyError(err));
@@ -1501,7 +1499,7 @@ function cognitoLogin(email, password) {
   });
 }
 
-function doCognitoLogin(email, password) {
+function doCognitoLogin(email, password, existingSignup) {
   var gate = document.getElementById("lt-auth-gate");
   gateSetLoading(true);
   try {
@@ -1511,6 +1509,14 @@ function doCognitoLogin(email, password) {
       onSuccess: function (session) {
         if (!gate.isConnected) {
           cogUser.signOut();
+          return;
+        }
+        if (existingSignup) {
+          cogUser.signOut();
+          gateSetLoading(false);
+          _gateDraft.email = email;
+          renderGate("login");
+          showError("An account already exists for this email. Log in to continue.");
           return;
         }
         _cogUser = cogUser;
@@ -1705,6 +1711,8 @@ function createCodeGate() {
   return gate;
 }
 
+var signupCodeSentAt = new Map();
+
 function renderSignupCodeGate(user, email, password, codeSent) {
   var gate = createCodeGate();
   gate.innerHTML =
@@ -1740,7 +1748,8 @@ function renderSignupCodeGate(user, email, password, codeSent) {
   var resend = gate.querySelector("#lt-verify-resend");
   var note = gate.querySelector("#lt-verify-note");
   var back = gate.querySelector("#lt-verify-back");
-  var retryAfter = 0;
+  var emailKey = email.trim().toLowerCase();
+  var retryAfter = (signupCodeSentAt.get(emailKey) || 0) + 60000;
   var busy = false;
   var resendTimer;
 
@@ -1753,9 +1762,10 @@ function renderSignupCodeGate(user, email, password, codeSent) {
     label.textContent = loading ? "Verifying..." : "Verify email";
   }
 
-  function showSent() {
+  function showSent(sentAt) {
     note.textContent = "Code sent to " + email + ". Use the newest email if you requested another code.";
-    retryAfter = Date.now() + 60000;
+    signupCodeSentAt.set(emailKey, sentAt);
+    retryAfter = sentAt + 60000;
     clearInterval(resendTimer);
     function updateResend() {
       var seconds = Math.max(0, Math.ceil((retryAfter - Date.now()) / 1000));
@@ -1770,10 +1780,9 @@ function renderSignupCodeGate(user, email, password, codeSent) {
 
   _gateSetLoadingFn = setLoading;
   note.textContent = "Enter the code for " + email + " or request a new one.";
-  if (codeSent) showSent();
   back.addEventListener("click", function () { renderGate("login"); });
   input.addEventListener("input", function () { input.value = input.value.replace(/\D/g, "").slice(0, 6); });
-  resend.addEventListener("click", function () {
+  function sendCode() {
     if (busy || Date.now() < retryAfter) return;
     hideError();
     setLoading(true);
@@ -1784,10 +1793,10 @@ function renderSignupCodeGate(user, email, password, codeSent) {
       setLoading(false);
       if (err) { showError(friendlyError(err)); return; }
       input.value = "";
-      showSent();
-      input.focus();
+      showSent(Date.now());
     });
-  });
+  }
+  resend.addEventListener("click", sendCode);
   gate.querySelector("#lt-verify-form").addEventListener("submit", function (event) {
     event.preventDefault();
     if (busy) return;
@@ -1804,9 +1813,13 @@ function renderSignupCodeGate(user, email, password, codeSent) {
         return;
       }
       _justSignedUp = true;
+      signupCodeSentAt.delete(emailKey);
       doCognitoLogin(email, password);
     });
   });
+  if (codeSent) showSent(Date.now());
+  else if (Date.now() < retryAfter) showSent(signupCodeSentAt.get(emailKey));
+  else sendCode();
 }
 
 function renderForgotGate() {
