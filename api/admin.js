@@ -332,6 +332,19 @@ export default async function handler(req, res) {
           timestamp: new Date().toISOString(),
         })
       );
+      /* Write audit event to MinuticsAuditLogs (TTL 180 days) */
+      try {
+        const auditTable = process.env.MINUTICS_AUDIT_TABLE || "MinuticsAuditLogs";
+        const auditDoc = DynamoDBDocumentClient.from(
+          new DynamoDBClient({ region: process.env.AWS_REGION || "ap-south-1" })
+        );
+        const expiresAt = Date.now() + 180 * 24 * 60 * 60 * 1000;
+        await auditDoc.send(new PutCommand({
+          TableName: auditTable,
+          Item: { event: "ADMIN_LOGIN_ATTEMPT", ip: adminIp, email: emailOk ? email : "", userAgent: (req.headers && req.headers["user-agent"]) || "", timestamp: new Date().toISOString(), expiresAt },
+        }));
+      } catch (e) { console.error("audit write failed:", e && e.message); }
+
 
       if (!configured) {
         res.status(503).json({ ok: false, error: "Admin login is not configured on the server yet." });
@@ -474,6 +487,18 @@ export default async function handler(req, res) {
           timestamp: new Date().toISOString(),
         })
       );
+      /* Write audit event to MinuticsAuditLogs (TTL 180 days) */
+      try {
+        const auditTable = process.env.MINUTICS_AUDIT_TABLE || "MinuticsAuditLogs";
+        const auditDoc = DynamoDBDocumentClient.from(
+          new DynamoDBClient({ region: process.env.AWS_REGION || "ap-south-1" })
+        );
+        const expiresAt = Date.now() + 180 * 24 * 60 * 60 * 1000;
+        await auditDoc.send(new PutCommand({
+          TableName: auditTable,
+          Item: { event: "ADMIN_USER_TOMBSTONE", adminEmail: session.email, uid, timestamp: new Date().toISOString(), expiresAt },
+        }));
+      } catch (e) { console.error("audit write failed:", e && e.message); }
       return;
     }
 
