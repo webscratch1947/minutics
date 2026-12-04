@@ -566,6 +566,22 @@ async function handleForgotVerify(body, res) {
    can never be restored onto a device through either read path. A token
    that Google says was renewed simply refreshes its stored expiry. */
 async function effectiveLedgerPlan(item, sub, now) {
+  /* Referral rewards are time-boxed grants stored on the same ledger row.
+     They never override a paid Play plan and always expire. */
+  if (item && item.referralExpiryAt && Number(item.referralExpiryAt) > now) {
+    if (!item.plan || item.plan === "free") return { plan: "basic", planSince: item.referralPlanSince || now };
+  } else if (item && item.referralExpiryAt && Number(item.referralExpiryAt) <= now
+             && (item.plan === "basic") && !item.billingPurchaseToken) {
+    try {
+      await docClient().send(new UpdateCommand({
+        TableName: TABLE, Key: { uid: sub },
+        UpdateExpression: "SET #p = :free, planSince = :t, updatedAt = :t",
+        ExpressionAttributeNames: { "#p": "plan" },
+        ExpressionAttributeValues: { ":free": "free", ":t": now },
+      }));
+    } catch (e) { console.error("referral expiry downgrade failed", e && e.message); }
+    return { plan: "free", planSince: now };
+  }
   let plan = item && typeof item.plan === "string" ? item.plan : null;
   let planSince = item && item.planSince ? item.planSince : null;
   if ((plan === "basic" || plan === "yearly") && item && item.billingPurchaseToken

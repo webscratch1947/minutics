@@ -1306,7 +1306,11 @@ function renderGate(mode) {
           '<div class="lt-auth-frow" id="lt-auth-forgot-row" style="display:' + (isSignup ? "none" : "flex") + '">' +
             '<label class="lt-auth-showpw"><input type="checkbox" id="lt-auth-showpw"> Show password</label>' + '<button type="button" class="lt-auth-forgot" id="lt-auth-forgot-link">Forgot password?</button>' +
           '</div>' +
-          '<button class="lt-auth-submit" type="submit" id="lt-auth-submit">' +
+                    (isSignup ? '<div class="lt-auth-field"><div class="lt-auth-fbody">' +
+            '<label class="lt-auth-flabel" for="lt-auth-referral">Referral code (optional)</label>' +
+            '<input type="text" id="lt-auth-referral" inputmode="numeric" placeholder="8-digit code" autocomplete="off">' +
+          '</div></div>' : '') +
+'<button class="lt-auth-submit" type="submit" id="lt-auth-submit">' +
             '<span class="lt-auth-spinner"></span>' +
             '<span id="lt-auth-submit-label">' + (isSignup ? "Sign up" : "Login") + '</span>' +
           '</button>' +
@@ -1410,6 +1414,7 @@ function renderGate(mode) {
     setLoading(true);
 
     if (isSignup) {
+      try { var _ref = (document.getElementById('lt-auth-referral') || {}).value || ''; if (_ref.trim()) sessionStorage.setItem('lt_pending_referral', _ref.trim()); } catch (e) {}
       _justSignedUp = true;
       cognitoSignUp(email, password);
     } else {
@@ -2111,6 +2116,27 @@ setTimeout(function () {
    LTAuth.logout, the single-device kick — feeds handleAuthUser(), and
    the body below is the unchanged downstream logic (demo, storage
    namespacing, gate, route landing). */
+function flushPendingReferral(user) {
+  try {
+    var code = sessionStorage.getItem('lt_pending_referral');
+    if (!code || !user || !LTAuth.getToken) return;
+    LTAuth.getToken().then(function (tok) {
+      if (!tok) return;
+      fetch(apiOrigin() + '/api/referral', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
+        body: JSON.stringify({ mode: 'claim', code: code })
+      }).then(function (r) {
+        if (!r.ok) return;
+        sessionStorage.removeItem('lt_pending_referral');
+        return fetch(apiOrigin() + '/api/referral', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
+          body: JSON.stringify({ mode: 'qualify' })
+        });
+      });
+    }).catch(function () {});
+  } catch (e) {}
+}
+
 function handleAuthUser(user) {
   _authStateChangedFired = true;
   console.log("AUTH STATE CHANGED:", user ? "AUTHENTICATED" : "NOT AUTHENTICATED", user);
@@ -2145,6 +2171,7 @@ function handleAuthUser(user) {
        email ("Your data stays on this device") and the session claim never
        posted an ID token — so no ledger row appeared in the admin panel. */
     _cogCurrentUser = user;
+    flushPendingReferral(user);
     /* Surface the authenticated UI FIRST — no storage/session side effect
        below may ever strand the user on the opaque gate (white screen). */
     document.body.classList.add("lt-authed");

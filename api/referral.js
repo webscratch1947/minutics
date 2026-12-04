@@ -123,11 +123,35 @@ export default async function handler(req, res) {
           ExpressionAttributeValues: { ":q": "qualified", ":t": now() },
           ConditionExpression: "#s = :p",
         }));
-        await db.send(new UpdateCommand({
+        const bumped = await db.send(new UpdateCommand({
           TableName: USERS_TABLE, Key: { uid: rel.referrer_uid },
           UpdateExpression: "ADD referralCount :one SET updatedAt = :t",
           ExpressionAttributeValues: { ":one": 1, ":t": now() },
+          ReturnValues: "ALL_NEW",
         }));
+        /* Every 5 qualified referrals grants 1 month of Basic. Server-side
+           only; the client never grants plans. */
+        const count = Number((bumped.Attributes || {}).referralCount || 0);
+        const earned = Math.floor(count / REFERRALS_PER_MONTH);
+        const current = Number((bumped.Attributes || {}).referralMonthsGranted || 0);
+        if (earned > current) {
+          const t = now();
+          const user = bumped.Attributes || {};
+          const base = Number(user.referralExpiryAt) > t ? Number(user.referralExpiryAt) : t;
+          const canSetPlan = !user.plan || user.plan === "free";
+          const ue = canSetPlan
+            ? "SET #p = :basic, planSince = :t, referralExpiryAt = :exp, referralMonthsGranted = :n, updatedAt = :t"
+            : "SET referralExpiryAt = :exp, referralMonthsGranted = :n, updatedAt = :t";
+          await db.send(new UpdateCommand({
+            TableName: USERS_TABLE, Key: { uid: rel.referrer_uid },
+            UpdateExpression: ue,
+            ExpressionAttributeNames: { "#p": "plan" },
+            ExpressionAttributeValues: {
+              ":basic": "basic", ":t": t, ":exp": base + 30 * 24 * 60 * 60 * 1000, ":n": earned,
+            },
+            ConditionExpression: "referralMonthsGranted <> :n",
+          }));
+        }
       }
       res.status(200).json({ ok: true });
       return;

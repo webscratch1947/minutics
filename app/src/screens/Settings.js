@@ -10,6 +10,7 @@ import { buildBackup, loadDataFile } from '../lib/dataTransfer.js';
 import { ltAlert, ltConfirmDanger } from '../ui_dialog.js';
 import { CircleCheckBig as eh } from 'lucide-react';
 import { a11yConsented, markA11yConsent, syncA11yConsent } from '../permissions_onboarding.js';
+import { getReferral, shareReferral, referralLink } from '../lib/referral.js';
 import { getApp } from 'firebase/app';
 import { getMessaging, getToken, onMessage } from 'firebase/messaging';
 
@@ -332,6 +333,30 @@ export function SettingsScreen() {
   };
 
   /* ── plan re-render trigger ── */
+  /* ---- referral (server-side) ---- */
+  var _refState = useState({ code: "", count: 0, rewarded: 0 });
+  var refInfo = _refState[0];
+  var setRefInfo = _refState[1];
+  var _refShareMsg = useState("");
+  var refShareMsg = _refShareMsg[0];
+  var setRefShareMsg = _refShareMsg[1];
+  useEffect(function () {
+    var cancelled = false;
+    function load() {
+      try {
+        if (!window.LTAuth || !window.LTAuth.getToken) return;
+        window.LTAuth.getToken().then(function (tok) {
+          if (!tok) return;
+          return getReferral(function () { return Promise.resolve(tok); }).then(function (info) {
+            if (!cancelled && info) setRefInfo(info);
+          });
+        }).catch(function () {});
+      } catch (e) {}
+    }
+    load();
+    return function () { cancelled = true; };
+  }, []);
+
   var _planTick = useState(0);
   useEffect(function () {
     function onPlanChanged() { _planTick[1](function (n) { return n + 1; }); }
@@ -953,6 +978,38 @@ export function SettingsScreen() {
       isPro && jsxs("div", {
         className: "mx-4",
         children: [
+      /* ---- Referral ---- */
+      jsxs("div", {
+        className: "mx-4",
+        children: [
+          jsx(SectionHeader, { children: "Referrals" }),
+          jsx(Card, {
+            children: jsxs(Fragment, {
+              children: [
+                jsx(CardRow, { label: "Your code", desc: refInfo.code || "Loading...", children: null }),
+                jsx(Divider, {}),
+                jsx(CardRow, { label: "Referrals done", desc: String(refInfo.count || 0) + " / 5 toward your next month of Basic", children: null }),
+                jsx(Divider, {}),
+                jsx(CardRow, {
+                  label: "Share",
+                  desc: referralLink(refInfo.code || ""),
+                  children: jsx("button", {
+                    onClick: async function () {
+                      if (!refInfo.code) return;
+                      var ok = await shareReferral(refInfo.code);
+                      setRefShareMsg(ok ? "Link shared" : "Share unavailable");
+                    },
+                    className: "rounded-lg bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary active:bg-primary/20 transition",
+                    children: "Share"
+                  })
+                }),
+                refShareMsg ? jsx("p", { className: "px-4 pb-3 text-xs text-muted-foreground", children: refShareMsg }) : null
+              ]
+            })
+          })
+        ]
+      }),
+
           jsx(SectionHeader, { children: "Data" }),
           jsx(Card, {
             children: jsxs(Fragment, {
