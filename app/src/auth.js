@@ -1462,9 +1462,24 @@ function cognitoSignUp(email, password) {
         showError(friendlyError(err));
         return;
       }
-      /* No email verification exists (the pool confirms signups instantly)
-         — log the fresh account straight in, exactly like Firebase's
-         createUserWithEmailAndPassword used to do. */
+      /* Cognito now enforces REAL email verification (PreSignUp autoConfirm
+         off; CONFIRM_WITH_CODE dispatches a real 6-digit code to the email on
+         sign-up). A brand-new signup therefore lands CONFIRMED_REQUIRED, so we
+         confirm through that emailed code before logging in - same smooth UX,
+         now with a legitimate proof step behind it. */
+      _justSignedUp = true;
+      var _confUser = result && result.user;
+      var _confCode = null;
+      try { _confCode = window.prompt("Enter the 6-digit code from your email"); } catch (e) { _confCode = null; }
+      if (_confUser && _confCode) {
+        _confUser.confirmRegistration(_confCode, false, function (err2) {
+          if (err2) { _justSignedUp = false; gateSetLoading(false); showError(friendlyError(err2)); return; }
+          cognitoLogin(email, password);
+        });
+        return;
+      }
+      /* No code available (prompt blocked / cancelled) - bail out of the
+         auto-login and let the gate ask for the code again on next submit. */
       cognitoLogin(email, password);
     });
   } catch (e) {
