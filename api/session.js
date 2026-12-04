@@ -53,7 +53,7 @@
 
 import { setCors } from "../lib/cors.js";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient, GetCommand, UpdateCommand, PutCommand, ConditionalCheckFailedException } from "@aws-sdk/lib-dynamodb";
+import { DynamoDBDocumentClient, GetCommand, UpdateCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
 import { CognitoIdentityProviderClient, AdminGetUserCommand, AdminSetUserPasswordCommand, AdminInitiateAuthCommand } from "@aws-sdk/client-cognito-identity-provider";
 import crypto from "node:crypto";
 
@@ -703,7 +703,7 @@ async function handleReferral(body, res, sub) {
               ExpressionAttributeValues: { ":c": candidate, ":t": t },
             }));
             code = candidate;
-          } catch (e) { if (!(e instanceof ConditionalCheckFailedException)) throw e; }
+          } catch (e) { if (!((e && e.name === 'ConditionalCheckFailedException'))) throw e; }
         }
       }
       const fresh = (await db.send(new GetCommand({ TableName: TABLE, Key: { uid: sub } }))).Item || {};
@@ -761,7 +761,7 @@ async function handleReferral(body, res, sub) {
     }
     res.status(400).json({ ok: false, error: "unknown referral mode" });
   } catch (e) {
-    if (e instanceof ConditionalCheckFailedException) { res.status(409).json({ ok: false, error: "already referred" }); return; }
+    if ((e && e.name === 'ConditionalCheckFailedException')) { res.status(409).json({ ok: false, error: "already referred" }); return; }
     console.error("referral error", e && e.message);
     res.status(500).json({ ok: false, error: "server error" });
   }
