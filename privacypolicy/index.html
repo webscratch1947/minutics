@@ -128,9 +128,9 @@
   <h2>4. How we use your information</h2>
   <ul>
     <li>To provide the app: authentication, restoring paid plans, syncing optional cloud features, and remembering your session.</li>
-    <li>To enforce free-plan limits and prevent abuse of sign-ups and purchases.</li>
+    <li>To enforce free-plan limits and prevent abuse of sign-ups, purchases, and referral rewards (for example blocking self-referrals or farmed referral chains).</li>
     <li>To send the notifications and Telegram reports <em>you</em> configured.</li>
-    <li>To diagnose failures (for example, why a popup or purchase did not go through) using short error strings — never your personal content.</li>
+    <li>To diagnose failures (for example, why a popup or purchase did not go through) using short error strings - never your personal content.</li>
   </ul>
   <p>We do not use your data to train advertising models, build profiles, or make automated decisions that affect you legally.</p>
 
@@ -139,7 +139,7 @@
   <table>
     <thead><tr><th>Provider</th><th>Purpose</th><th>Data</th></tr></thead>
     <tbody>
-      <tr><td>Amazon Web Services (Cognito, DynamoDB, Lambda)</td><td>Identity, session enforcement, plan ledger, reset-code handling</td><td>Email, user ID, device ID, plan, purchase tokens, reset-code hash</td></tr>
+      <tr><td>Amazon Web Services (Cognito, DynamoDB, Lambda) - AWS Mumbai region (ap-south-1)</td><td>Identity, session enforcement, plan ledger, reset-code handling, admin access logging (kept 180 days per CERT-In)</td><td>Email, user ID, device ID, plan, purchase tokens, reset-code hash, admin login/mutation audit logs</td></tr>
       <tr><td>Google Play</td><td>Processing purchases and subscription status</td><td>Purchase token and product ID; Google's payment details are handled by Google, not us</td></tr>
       <tr><td>Firebase / Google Cloud Messaging</td><td>Push notification delivery</td><td>FCM registration token</td></tr>
       <tr><td>Brevo (SMTP)</td><td>Sending the forgot-password code email</td><td>Your email address and the 6-digit code</td></tr>
@@ -156,6 +156,7 @@
     <li><strong>Account and ledger data:</strong> kept while your account is active. Deleting your account via Settings removes the ledger row and marks the account deleted; Cognito deletion is requested at the same time.</li>
     <li><strong>Optional Telegram data:</strong> removed from our server when you disconnect the integration; report markers are kept only for the current day to prevent duplicates.</li>
     <li><strong>Reset-code hashes:</strong> expire after 10 minutes and are cleared after a successful reset.</li>
+    <li><strong>Purchase receipts (financial records):</strong> retained for at least 6 years for tax and accounting audit purposes even after account deletion; upon deletion we drop personal identifiers while keeping the financial trail.</li>
   </ul>
   <p>To request deletion of anything we hold, email <a href="mailto:info@minutics.com">info@minutics.com</a> from your account address. We will verify and delete it within 30 days.</p>
 
@@ -181,9 +182,14 @@
 
   <h2>11. Contact</h2>
   <div class="card">
-    <p><strong>Minutics — privacy requests</strong><br/>
+    <p><strong>Minutics - privacy requests</strong><br/>
     Email: <a href="mailto:info@minutics.com">info@minutics.com</a><br/>
     Website: <a href="https://minutics.com">https://minutics.com</a></p>
+  </div>
+  <div class="card">
+    <p><strong>Designated Grievance Officer</strong><br/>
+    Email: <a href="mailto:grievance@minutics.com">grievance@minutics.com</a><br/>
+    We acknowledge grievance and data-deletion queries within 24 hours and resolve them within 30 days.</p>
   </div>
 
   <footer>Minutics. Made to help you see where your time goes — without taking your data with it.<br/>

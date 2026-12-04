@@ -318,6 +318,21 @@ export default async function handler(req, res) {
       const passwordOk =
         process.env.ADMIN_PASSWORD && password.length > 0 && safeEqual(password, process.env.ADMIN_PASSWORD);
 
+      /* CERT-In 180-day admin access log (IT Act Sec 70B) - Lambda stdout ->
+         CloudWatch; retention set to 180 days on the log group. */
+      const adminIp =
+        (req.headers && (req.headers["x-forwarded-for"] || req.headers["x-real-ip"])) || (req.query && req.query.ip) || "";
+      console.log(
+        JSON.stringify({
+          event: "ADMIN_LOGIN_ATTEMPT",
+          status: emailOk && passwordOk ? "SUCCESS" : "FAILURE",
+          email: emailOk ? email : email,
+          ip: adminIp,
+          userAgent: (req.headers && req.headers["user-agent"]) || "",
+          timestamp: new Date().toISOString(),
+        })
+      );
+
       if (!configured) {
         res.status(503).json({ ok: false, error: "Admin login is not configured on the server yet." });
         return;
@@ -375,6 +390,15 @@ export default async function handler(req, res) {
           ExpressionAttributeValues: { ":plan": plan, ":t": now, ":e": email },
         }));
         res.status(200).json({ ok: true, uid, plan, planSince: now });
+        console.log(
+          JSON.stringify({
+            event: "ADMIN_GIVE_PLAN",
+            adminEmail: session.email,
+            uid,
+            plan,
+            timestamp: new Date().toISOString(),
+          })
+        );
       } catch (e) {
         console.error("give-plan failed:", e && e.name, e && e.message);
         res.status(500).json({
@@ -442,6 +466,14 @@ export default async function handler(req, res) {
         return;
       }
       res.status(200).json({ ok: true, uid, warning: cognitoWarning });
+      console.log(
+        JSON.stringify({
+          event: "ADMIN_USER_TOMBSTONE",
+          adminEmail: session.email,
+          uid,
+          timestamp: new Date().toISOString(),
+        })
+      );
       return;
     }
 
