@@ -217,6 +217,16 @@
     text-align:center; font-family:var(--mono); font-size:10px; letter-spacing:.12em;
     text-transform:uppercase; color:var(--ink-faint); margin-top:30px;
   }
+  #giveUserList{max-height:min(30vh,240px);overflow:auto;border:1px solid var(--hairline-2);border-radius:12px;margin:8px 0}
+  .give-account{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;cursor:pointer}
+  .give-account+.give-account{border-top:1px solid var(--hairline)}
+  .give-account:hover,.give-account:has(input:checked){background:var(--cream)}
+  .give-account:focus-within{outline:2px solid var(--brass-deep);outline-offset:-2px}
+  .give-account input{accent-color:var(--brass-deep);margin:0;flex-shrink:0}
+  .give-account-email{overflow-wrap:anywhere;font-size:13px}
+  #giveSelection{font-size:12px;color:var(--ink-soft);overflow-wrap:anywhere;margin:6px 0 14px}
+  #giveConfirm:disabled{opacity:.55;cursor:default}
+  #giveModal .modal-card{max-height:calc(100dvh - 32px);overflow:auto}
   [hidden]{display:none !important}
 </style>
 </head>
@@ -309,9 +319,11 @@
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="giveTitle">
     <h3 id="giveTitle">Give subscription</h3>
     <p class="modal-sub">The plan is written to AWS right away — it appears in this panel immediately, and on that person's app at its next check-in.</p>
-    <label class="field"><span>Account</span>
-      <select id="giveUser"></select>
+    <label class="field"><span>Search accounts</span>
+      <input type="search" id="giveUserSearch" placeholder="Search by email or account ID" autocomplete="off">
     </label>
+    <div id="giveUserList" role="group" aria-label="Select an account"></div>
+    <p id="giveSelection" role="status">Select an account to continue.</p>
     <label class="field"><span>Subscription</span>
       <select id="givePlan">
         <option value="basic">Basic — $1 / month</option>
@@ -322,7 +334,7 @@
     <div class="err" id="giveError" hidden></div>
     <div class="modal-actions">
       <button class="btn-ghost" id="giveCancel" type="button">Cancel</button>
-      <button class="btn-solid" id="giveConfirm" type="button">Give subscription</button>
+      <button class="btn-solid" id="giveConfirm" type="button" disabled>Give subscription</button>
     </div>
   </div>
 </div>
@@ -558,49 +570,87 @@
   $("userSearch").addEventListener("input", renderUsers);
 
   /* ── give subscription ── */
-  function openGiveModal() {
-    var sel = $("giveUser");
-    while (sel.firstChild) sel.removeChild(sel.firstChild);
+  var giveAccount = null;
+  var givingPlan = false;
+  function renderGiveAccounts() {
+    var list = $("giveUserList");
+    var query = $("giveUserSearch").value.trim().toLowerCase();
+    var results = document.createDocumentFragment();
     rows.users.forEach(function (u) {
       if (!u || typeof u !== "object") return;
       var uid = String(u.uid || u.sub || u.id || "");
       if (!uid) return;
       var email = String(u.email || u.username || uid);
-      var opt = document.createElement("option");
-      opt.value = uid;
-      var plan = String(u.plan || "").toLowerCase();
-      opt.textContent = email + " — now " + (plan && plan !== "free" ? plan : "free");
-      opt.setAttribute("data-email", email);
-      sel.appendChild(opt);
+      if (!email.toLowerCase().includes(query) && !uid.toLowerCase().includes(query)) return;
+      var item = document.createElement("label");
+      item.className = "give-account";
+      var radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "give-account";
+      radio.checked = !!giveAccount && giveAccount.uid === uid;
+      radio.disabled = givingPlan;
+      var name = document.createElement("span");
+      name.className = "give-account-email";
+      name.textContent = email;
+      var plan = document.createElement("span");
+      plan.className = "chip";
+      plan.textContent = String(u.plan || "free");
+      radio.addEventListener("change", function () {
+        giveAccount = { uid: uid, email: email };
+        $("giveSelection").textContent = "Selected: " + email;
+        $("giveConfirm").disabled = false;
+        show($("giveError"), false);
+      });
+      item.append(radio, name, plan);
+      results.appendChild(item);
     });
+    if (!results.childElementCount) {
+      var empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = query ? "No matching accounts." : "No accounts available.";
+      results.appendChild(empty);
+    }
+    list.replaceChildren(results);
+    list.scrollTop = 0;
+  }
+  function openGiveModal() {
+    if (givingPlan) return;
+    giveAccount = null;
+    $("giveUserSearch").value = "";
+    $("giveSelection").textContent = "Select an account to continue.";
+    $("giveConfirm").disabled = true;
+    renderGiveAccounts();
     show($("giveError"), false);
     show($("giveModal"), true);
+    $("giveUserSearch").focus();
   }
-  function closeGiveModal() { show($("giveModal"), false); }
+  function closeGiveModal() {
+    show($("giveModal"), false);
+    $("giveBtn").focus();
+  }
 
   $("giveBtn").addEventListener("click", openGiveModal);
-  $("giveCancel").addEventListener("click", closeGiveModal);
-  $("giveModal").addEventListener("click", function (ev) { if (ev.target === $("giveModal")) closeGiveModal(); });
+  $("giveUserSearch").addEventListener("input", renderGiveAccounts);
+  $("giveCancel").addEventListener("click", function () { if (!givingPlan) closeGiveModal(); });
+  $("giveModal").addEventListener("click", function (ev) { if (!givingPlan && ev.target === $("giveModal")) closeGiveModal(); });
   document.addEventListener("keydown", function (ev) {
-    if (ev.key === "Escape" && !$("giveModal").hasAttribute("hidden")) closeGiveModal();
+    if (ev.key === "Escape" && !givingPlan && !$("giveModal").hasAttribute("hidden")) closeGiveModal();
   });
 
   $("giveConfirm").addEventListener("click", async function () {
-    var btn = $("giveConfirm"), err = $("giveError"), sel = $("giveUser");
+    if (!giveAccount || givingPlan) return;
+    var btn = $("giveConfirm"), err = $("giveError");
     show(err, false);
-    if (!sel.value) {
-      err.textContent = "There is no account to give a subscription to yet.";
-      show(err, true);
-      return;
-    }
-    var opt = sel.options[sel.selectedIndex];
-    var email = opt ? opt.getAttribute("data-email") || "" : "";
+    var account = giveAccount;
+    givingPlan = true;
+    $("giveUserSearch").disabled = $("givePlan").disabled = $("giveCancel").disabled = true;
+    $("giveUserList").querySelectorAll("input").forEach(function (radio) { radio.disabled = true; });
     btn.disabled = true; btn.textContent = "Giving…";
     try {
       var r = await call("", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "give-plan", uid: sel.value, plan: $("givePlan").value, email: email })
+        body: JSON.stringify({ action: "give-plan", uid: account.uid, plan: $("givePlan").value, email: account.email })
       });
       if (r.status === 401) { closeGiveModal(); showLogin(); return; }
       if (r.status === 200 && r.body && r.body.ok) {
@@ -614,6 +664,9 @@
       err.textContent = "The server could not be reached.";
       show(err, true);
     } finally {
+      givingPlan = false;
+      $("giveUserSearch").disabled = $("givePlan").disabled = $("giveCancel").disabled = false;
+      $("giveUserList").querySelectorAll("input").forEach(function (radio) { radio.disabled = false; });
       btn.disabled = false; btn.textContent = "Give subscription";
     }
   });
