@@ -37,7 +37,7 @@ function activeOwner() {
 }
 
 function backupOwner(backup) {
-  if (backup.version === 2) return backup.owner;
+  if (backup.version === 2 || backup.version === 3) return backup.owner;
   // Version 1 exported the signed-in account's last UID among its live
   // keys. Snapshot names identify parked accounts, never the live data.
   if (backup.version === 1) return backup.data.lt_last_uid;
@@ -46,6 +46,13 @@ function backupOwner(backup) {
 
 /* ── Export ────────────────────────────────────────────────────────────── */
 export function buildBackup() {
+  var owner = activeOwner();
+  var bridge = window.AndroidBridge;
+  var doomScroll;
+  if (owner && typeof bridge?.exportDoomScrollHistory === "function") {
+    doomScroll = parseJson(bridge.exportDoomScrollHistory(owner));
+    if (!doomScroll) throw new Error("Could not read your Doom Scroll history. Sign in again and retry.");
+  }
   var data = {};
   for (var i = 0; i < localStorage.length; i++) {
     var k = localStorage.key(i);
@@ -55,10 +62,11 @@ export function buildBackup() {
   return {
     app: "minutics",
     kind: "minutics-backup",
-    version: 2,
-    owner: activeOwner(),
+    version: doomScroll ? 3 : 2,
+    owner: owner,
     exportedAt: new Date().toISOString(),
-    data: data
+    data: data,
+    ...(doomScroll ? { doomScroll } : {}),
   };
 }
 
@@ -149,14 +157,17 @@ export function loadDataFile(file, confirmTransfer) {
     if (!owner || owner !== activeOwner()) {
       return { ok: false, message: "Sign in to Minutics and try loading the backup again." };
     }
-    if (backup.version !== 1 && backup.version !== 2) {
+    if (backup.version !== 1 && backup.version !== 2 && backup.version !== 3) {
       return { ok: false, message: "This backup format is unsupported. Update Minutics and try again." };
     }
     var transfer = backupOwner(backup) !== owner;
     var data = Object.fromEntries(Object.entries(backup.data).filter(function ([key, value]) {
       return canTransfer(key) && value != null && (!transfer || key !== "lifetime_telegram_settings_v1");
     }));
-    if (Object.keys(data).length === 0) {
+    var hasDoomHistory = backup.version === 3 && backup.doomScroll
+      && typeof backup.doomScroll === "object" && !Array.isArray(backup.doomScroll)
+      && Object.keys(backup.doomScroll).length > 0;
+    if (Object.keys(data).length === 0 && !hasDoomHistory) {
       return { ok: false, message: "This backup contains no data that can be restored." };
     }
     /* Scan BEFORE the plan gate so a bypassed UI still hits the
@@ -179,11 +190,30 @@ export function loadDataFile(file, confirmTransfer) {
       return { ok: false, message: "Your account or plan changed while the backup was open. Try loading it again." };
     }
     try {
-      applyData(data);
+      if (Object.keys(data).length > 0) applyData(data);
     } catch (e) {
       return { ok: false, message: "Could not load data: " + ((e && e.message) || e) };
     }
-    return { ok: true, message: "Data loaded successfully. The app will now refresh." };
+    if (hasDoomHistory) {
+      var doomRestored = false;
+      try {
+        doomRestored = window.AndroidBridge?.importDoomScrollHistory?.(owner, JSON.stringify(backup.doomScroll)) === true;
+      } catch (e) {}
+      if (!doomRestored) {
+        return {
+          ok: Object.keys(data).length > 0,
+          message: Object.keys(data).length > 0
+            ? "App data loaded, but Doom Scroll history could not be restored. Try this file again in the latest Android build."
+            : "Doom Scroll history could not be restored. Try this file again in the latest Android build."
+        };
+      }
+    }
+    var message = hasDoomHistory
+      ? "Data loaded successfully, including Doom Scroll history."
+      : backup.version < 3 && typeof window.AndroidBridge?.importDoomScrollHistory === "function"
+        ? "App data loaded. This older backup did not include Doom Scroll history."
+        : "Data loaded successfully.";
+    return { ok: true, message: message };
   }).catch(function () {
     return { ok: false, message: "Could not read the selected file." };
   });
