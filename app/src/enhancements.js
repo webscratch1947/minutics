@@ -8110,9 +8110,7 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
 
   /* ── Render ───────────────────────────────────────────────────────────── */
 
-  /* Mirror the focus timer natively so the accessibility service can guard
-     social apps even while the WebView is in the background. */
-  /* Native "Stop the focus timer" calls this in the background WebView. */
+  /* Mirror the timer for the native blocker while the WebView is in the background. */
   window.__ltStopFocusMusic = function () {
     try { if (_focusInterval) { clearInterval(_focusInterval); _focusInterval = null; } } catch (e) {}
     try { stopPianoMusic(); } catch (e) {}
@@ -8127,12 +8125,30 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
       }
     } catch (e) {}
   }
+
+  window.__ltReconcileFocusTimer = function () {
+    var state = readJson(FOCUS_STATE_KEY, null);
+    if (!state || !state.endsAt) return false;
+    try {
+      var nativeState = JSON.parse(window.AndroidBridge?.getFocusMode?.() || "{}");
+      if (Number(nativeState.stoppedEndsAt) < state.endsAt || !nativeState.stoppedEndsAt) return false;
+    } catch (e) { return false; }
+    state.endsAt = null;
+    state.musicOn = false;
+    writeJson(FOCUS_STATE_KEY, state);
+    window.__ltStopFocusMusic();
+    if (activeOverlay?.querySelector("[data-lt-focus-clock]")) renderFocusMode();
+    return true;
+  };
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) window.__ltReconcileFocusTimer();
+  });
+
   function renderFocusMode() {
     var state   = readJson(FOCUS_STATE_KEY, null);
     var isRunning = !!(state && state.endsAt && state.endsAt > Date.now());
     var musicOn   = !!(state && state.musicOn);          /* is music playing?  */
     var volume    = (state && typeof state.volume === "number") ? state.volume : 0.5;
-    syncFocusNative(state);
 
     /* Helper: render the volume slider row */
     function volSliderHtml(vol) {
@@ -8192,6 +8208,7 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
     }
 
     function tick() {
+      if (window.__ltReconcileFocusTimer()) return;
       var st = readJson(FOCUS_STATE_KEY, null);
       if (!st || !st.endsAt) { clearInterval(_focusInterval); return; }
       var remain = Math.max(0, Math.round((st.endsAt - Date.now()) / 1000));
