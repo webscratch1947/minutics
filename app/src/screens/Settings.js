@@ -811,7 +811,14 @@ export function SettingsScreen() {
     input.onchange = function () {
       var f = input.files && input.files[0];
       if (!f) return;
-      loadDataFile(f).then(function (res) {
+      loadDataFile(f, function () {
+        return ltConfirmDanger(
+          "This file came from another account or an older backup. Restoring it will replace this account’s local app data. Your login and plan will stay the same. Reconnect Telegram separately if needed.",
+          "Restore backup here?",
+          { yes: "Restore backup" }
+        );
+      }).then(function (res) {
+        if (res.cancelled) return;
         ltAlert(res.message, res.ok ? "Backup loaded" : "Load failed");
         if (res.ok) {
           /* Full remount from fresh localStorage — works on web AND the

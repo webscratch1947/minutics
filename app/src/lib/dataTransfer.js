@@ -132,7 +132,7 @@ function applyData(data) {
   return written;
 }
 
-export function loadDataFile(file) {
+export function loadDataFile(file, confirmTransfer) {
   var owner = activeOwner();
   return file.text().then(function (text) {
     var parsed = null;
@@ -142,21 +142,23 @@ export function loadDataFile(file) {
       return null;
     }
     return parsed;
-  }).then(function (backup) {
+  }).then(async function (backup) {
     if (!backup) {
       return { ok: false, message: "This is not a valid Minutics backup file." };
     }
     if (!owner || owner !== activeOwner()) {
       return { ok: false, message: "Sign in to Minutics and try loading the backup again." };
     }
-    var sourceOwner = backupOwner(backup);
-    if (typeof sourceOwner !== "string" || !sourceOwner) {
-      return { ok: false, message: "This backup has no account ID. Export a new copy from the original device if it still has your data." };
+    if (backup.version !== 1 && backup.version !== 2) {
+      return { ok: false, message: "This backup format is unsupported. Update Minutics and try again." };
     }
-    if (sourceOwner !== owner) {
-      return { ok: false, message: "This backup belongs to a different Minutics account. Sign in to the original account to load it." };
+    var transfer = backupOwner(backup) !== owner;
+    var data = Object.fromEntries(Object.entries(backup.data).filter(function ([key, value]) {
+      return canTransfer(key) && value != null && (!transfer || key !== "lifetime_telegram_settings_v1");
+    }));
+    if (Object.keys(data).length === 0) {
+      return { ok: false, message: "This backup contains no data that can be restored." };
     }
-    var data = backup.data;
     /* Scan BEFORE the plan gate so a bypassed UI still hits the
        premium-data rejection with its exact message. */
     var premium = scanPremiumFeatures(data);
@@ -169,6 +171,12 @@ export function loadDataFile(file) {
         };
       }
       return { ok: false, message: "This feature is only available for the 1 Year Plan." };
+    }
+    if (transfer && (typeof confirmTransfer !== "function" || !await confirmTransfer())) {
+      return { ok: false, cancelled: true };
+    }
+    if (owner !== activeOwner() || !isPro()) {
+      return { ok: false, message: "Your account or plan changed while the backup was open. Try loading it again." };
     }
     try {
       applyData(data);
