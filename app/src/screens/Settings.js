@@ -660,7 +660,7 @@ export function SettingsScreen() {
     for (var i = 0; i < localStorage.length; i++) {
       var k = localStorage.key(i);
       if (!k) continue;
-      if (k.indexOf("lt_ns_") === 0 && k !== deadSnapshot) continue;
+      if (k === "lt_device_id_v1" || (k.indexOf("lt_ns_") === 0 && k !== deadSnapshot)) continue;
       toRemove.push(k);
     }
     toRemove.forEach(function (key) {
@@ -692,9 +692,6 @@ export function SettingsScreen() {
         /* Server confirmed — now (and only now) destroy the local data. */
         wipeAccountStorage(u.uid);
         if (window.LTAuth && window.LTAuth.logout) window.LTAuth.logout();
-        /* Second pass while sign-out settles, in case an enhancement
-           seeder or the SDK re-wrote a key during the async gap. */
-        setTimeout(function () { wipeAccountStorage(u.uid); }, 800);
         ltAlert("Your account and all of its data have been deleted.").then(function () {
           if (!window.AndroidBridge) {
             setTimeout(function () { window.location.reload(); }, 300);

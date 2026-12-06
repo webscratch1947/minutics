@@ -9762,6 +9762,18 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
      demo" wall is gone. */
 
   /* Subscription plans selection screen (normal app — dummy payment). */
+  window.onMinuticsPlayPrices = function (prices) {
+    var modal = document.getElementById("lt-plans-modal");
+    if (!modal || !prices) return;
+    modal.querySelectorAll("[data-lt-play-price]").forEach(function (price) {
+      var formatted = prices[price.dataset.ltPlayPrice];
+      if (!formatted) return;
+      price.textContent = formatted;
+      price.nextElementSibling.textContent = price.nextElementSibling.dataset.ltPlayPeriod;
+      price.parentElement.style.fontSize = formatted.length > 14 ? "18px" : formatted.length > 10 ? "22px" : "28px";
+    });
+  };
+
   function showPlansScreen() {
     addStyle3();
     var existing = document.getElementById("lt-plans-modal");
@@ -9775,12 +9787,13 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
       if (b && typeof b.getPlayPrices === "function") playPrices = JSON.parse(b.getPlayPrices() || "{}");
     } catch (e) {}
     var curCode = playPrices.currency || "";
+    var playBilling = !!(b && typeof b.purchasePlan === "function");
     var plans = [
-      { id: "basic",    name: "Basic",    price: playPrices.basic    || "$4.99",  period: "/month", desc: "Essential premium access for one month.",
+      { id: "basic",    name: "Basic",    price: playPrices.basic    || (playBilling ? "See Google Play" : "$4.99"),  period: "/month", desc: "Essential premium access for one month.",
         features: ["Budget Tracker", "Life Value Calculator", "Telegram daily reports", "Full journal history", "Queued Eat the Frog (unlimited starred tasks)", "All Minutics tools", "1 month access"] },
-      { id: "yearly",   name: "1 Year",   price: playPrices.yearly   || "$29.99", period: "/year",  desc: "Full premium access for 12 months with one payment.",
+      { id: "yearly",   name: "1 Year",   price: playPrices.yearly   || (playBilling ? "See Google Play" : "$29.99"), period: "/year",  desc: "Full premium access for 12 months with one payment.",
         features: ["Budget Tracker", "Life Value Calculator", "Telegram daily reports", "Full journal history", "Queued Eat the Frog (unlimited starred tasks)", "All Minutics tools", "12 months access", "One payment"] },
-      { id: "lifetime", name: "Lifetime", price: playPrices.lifetime || "$99",    period: "",       desc: "Premium access with no expiration.",
+      { id: "lifetime", name: "Lifetime", price: playPrices.lifetime || (playBilling ? "See Google Play" : "$99"),    period: "",       desc: "Premium access with no expiration.",
         features: ["Budget Tracker", "Life Value Calculator", "Telegram daily reports", "Full journal history", "Queued Eat the Frog (unlimited starred tasks)", "All Minutics tools", "Lifetime access", "No expiration"] },
     ];
 
@@ -9790,7 +9803,7 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
         '<div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:8px">' +
           '<div>' +
             '<p style="color:hsl(230 40% 16%);font-size:18px;font-weight:800;margin:0">' + p.name + (isCurrentPlan ? ' <span style="color:#16A34A;font-size:11px;font-weight:700">Current</span>' : '') + '</p>' +
-            '<p style="color:hsl(230 40% 16%);font-size:' + (p.price.length > 14 ? '18px' : p.price.length > 10 ? '22px' : '28px') + ';font-weight:800;margin:4px 0 0;letter-spacing:-.02em;line-height:1.2;overflow-wrap:anywhere">' + escapeHtml(p.price) + '<span style="font-size:12px;color:hsl(220 10% 55%);font-weight:600">' + p.period + '</span></p>' +
+            '<p style="color:hsl(230 40% 16%);font-size:' + (p.price.length > 14 ? '18px' : p.price.length > 10 ? '22px' : '28px') + ';font-weight:800;margin:4px 0 0;letter-spacing:-.02em;line-height:1.2;overflow-wrap:anywhere">' + '<span data-lt-play-price="' + p.id + '">' + escapeHtml(p.price) + '</span><span data-lt-play-period="' + p.period + '" style="font-size:12px;color:hsl(220 10% 55%);font-weight:600">' + (playBilling && !playPrices[p.id] ? '' : p.period) + '</span></p>' +
           '</div>' +
           '<div class="lt-plan-check" style="width:26px;height:26px;border-radius:50%;border:2px solid ' + (isCurrentPlan ? "#16A34A" : (i === 1 ? "hsl(230 40% 16%)" : "hsl(220 13% 80%)")) + ';display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:4px;transition:all .2s">' +
             (isCurrentPlan ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>' : '') +
@@ -9830,11 +9843,11 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
             : (isPro()
                 ? '<div id="lt-plans-cta-wrap" style="text-align:center"><p style="color:#16A34A;font-size:13px;font-weight:700;margin:0">You have ' + getPlanName() + ' \u2014 no expiration</p></div>'
                 : '<div id="lt-plans-cta-wrap" style="text-align:center">' +
-                    '<button id="lt-plans-cta" style="width:100%;max-width:280px;background:hsl(230 40% 16%);border:none;color:#fff;padding:10px 18px;font-size:13.5px;font-weight:700;cursor:pointer;font-family:inherit;border-radius:10px;transition:opacity .15s">Continue with 1 Year</button>' +
+                    '<button id="lt-plans-cta" style="width:100%;max-width:320px;min-height:48px;background:hsl(230 40% 16%);border:none;color:#fff;padding:12px 18px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;border-radius:10px;transition:opacity .15s">Continue with 1 Year</button>' +
                   '</div>'
               )
           ) +
-          '<button id="lt-plans-close" style="width:100%;max-width:280px;display:block;margin:6px auto 0;background:#fff;border:1px solid hsl(220 13% 85%);border-radius:10px;color:hsl(230 40% 16%);padding:10px;font-size:13px;font-weight:600;cursor:pointer;margin-top:4px;font-family:inherit;transition:background .15s">Close</button>' +
+          '<button id="lt-plans-close" style="width:auto;min-width:96px;display:block;margin:8px auto 0;background:#fff;border:1px solid hsl(220 13% 85%);border-radius:10px;color:hsl(230 40% 16%);padding:10px;font-size:13px;font-weight:600;cursor:pointer;margin-top:4px;font-family:inherit;transition:background .15s">Close</button>' +
           (curCode ? '<p style="color:hsl(220 10% 55%);font-size:10px;text-align:center;margin:8px 0 0">Prices shown in ' + escapeHtml(curCode) + ' (your Play country)</p>' : '') +
         '<p style="color:hsl(220 10% 68%);font-size:10px;text-align:center;margin:8px 0 0">' + (window.AndroidBridge && typeof window.AndroidBridge.purchasePlan === "function" ? "Purchases are processed securely via Google Play Billing." : "Test mode — no real payment will be taken") + '</p>' +
         '</div>' +

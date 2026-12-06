@@ -54,7 +54,7 @@
 import { setCors } from "../lib/cors.js";
 import { userLedgerTombstone } from "../lib/user-ledger.js";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient, GetCommand, UpdateCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
+import { DynamoDBDocumentClient, GetCommand, UpdateCommand, PutCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
 import { CognitoIdentityProviderClient, AdminGetUserCommand, AdminSetUserPasswordCommand, AdminInitiateAuthCommand } from "@aws-sdk/client-cognito-identity-provider";
 import crypto from "node:crypto";
 
@@ -733,6 +733,38 @@ async function grantVerifiedPlan(sub, email, verified, productId, purchaseToken,
 
 
 /* ---- referral system (server-side) ---- */
+async function activeReferralOwner(db, code) {
+  if (typeof code !== "string" || code.length !== REFERRAL_DIGITS || !/^\d+$/.test(code)) return null;
+  const lookup = (await db.send(new GetCommand({
+    TableName: REFERRAL_CODES_TABLE, Key: { code }, ConsistentRead: true,
+  }))).Item;
+  if (!lookup?.uid) return null;
+  const owner = (await db.send(new GetCommand({
+    TableName: TABLE, Key: { uid: lookup.uid }, ConsistentRead: true,
+  }))).Item;
+  if (!owner || owner.deletedAt || owner.referralCode !== code) return null;
+  const cognito = new CognitoIdentityProviderClient({ region: POOL_ID.split("_")[0] });
+  try {
+    const identity = await cognito.send(new AdminGetUserCommand({ UserPoolId: POOL_ID, Username: owner.uid }));
+    return identity.Enabled && identity.UserStatus === "CONFIRMED" ? owner : null;
+  } catch (error) {
+    if (error.name === "UserNotFoundException") return null;
+    throw error;
+  }
+}
+
+async function validateReferral(body, res) {
+  const db = docClient();
+  if (!db) { res.status(503).json({ ok: false, error: "Referral validation is unavailable." }); return; }
+  try {
+    const valid = Boolean(await activeReferralOwner(db, body.code));
+    res.status(valid ? 200 : 400).json({ ok: valid, ...(valid ? {} : { error: "That referral code is invalid or expired." }) });
+  } catch (error) {
+    console.error("referral validation failed", error.name);
+    res.status(503).json({ ok: false, error: "Referral validation is unavailable." });
+  }
+}
+
 async function handleReferral(body, res, sub, emailVerified) {
   const db = docClient();
   if (!db) { res.status(503).json({ ok: false, error: "server not configured" }); return; }
@@ -741,35 +773,54 @@ async function handleReferral(body, res, sub, emailVerified) {
   try {
     if (mode === "referral-me" || mode === "referral-register") {
       const user = (await db.send(new GetCommand({ TableName: TABLE, Key: { uid: sub } }))).Item || {};
+      if (user.deletedAt || !emailVerified) { res.status(403).json({ ok: false, error: "Account unavailable" }); return; }
       let code = user.referralCode;
       if (!code) {
         for (let i = 0; i < 12 && !code; i++) {
           const lo = Math.pow(10, REFERRAL_DIGITS - 1);
           const candidate = String(crypto.randomInt(lo, lo * 10));
           try {
-            await db.send(new PutCommand({
-              TableName: REFERRAL_CODES_TABLE, Item: { code: candidate, uid: sub, createdAt: t },
-              ConditionExpression: "attribute_not_exists(code)",
-            }));
-            await db.send(new UpdateCommand({
-              TableName: TABLE, Key: { uid: sub },
-              UpdateExpression: "SET referralCode = :c, updatedAt = :t",
-              ConditionExpression: "attribute_not_exists(referralCode)",
-              ExpressionAttributeValues: { ":c": candidate, ":t": t },
-            }));
+            await db.send(new TransactWriteCommand({ TransactItems: [
+              { Put: {
+                TableName: REFERRAL_CODES_TABLE, Item: { code: candidate, uid: sub, createdAt: t },
+                ConditionExpression: "attribute_not_exists(code)",
+              } },
+              { Update: {
+                TableName: TABLE, Key: { uid: sub },
+                UpdateExpression: "SET referralCode = :c, updatedAt = :t",
+                ConditionExpression: "attribute_not_exists(referralCode) AND attribute_not_exists(deletedAt)",
+                ExpressionAttributeValues: { ":c": candidate, ":t": t },
+              } },
+            ] }));
             code = candidate;
-          } catch (e) { if (!((e && e.name === 'ConditionalCheckFailedException'))) throw e; }
+          } catch (error) {
+            if (error.name !== "TransactionCanceledException" ||
+                !error.CancellationReasons?.some(reason => reason.Code === "ConditionalCheckFailed")) throw error;
+            const current = (await db.send(new GetCommand({ TableName: TABLE, Key: { uid: sub }, ConsistentRead: true }))).Item;
+            if (current?.deletedAt) { res.status(403).json({ ok: false, error: "Account unavailable" }); return; }
+            code = current?.referralCode;
+          }
         }
       }
       const fresh = (await db.send(new GetCommand({ TableName: TABLE, Key: { uid: sub } }))).Item || {};
+      if (!code || fresh.deletedAt) { res.status(409).json({ ok: false, error: "Referral code unavailable" }); return; }
       res.status(200).json({ ok: true, code, count: Number(fresh.referralCount || 0), rewarded: Number(fresh.referralMonthsGranted || 0) });
       return;
     }
     if (mode === "referral-claim") {
-      const code = String(body.code || "").trim();
-      if (!/^\d+$/.test(code)) { res.status(400).json({ ok: false, error: "invalid code" }); return; }
-      const row = (await db.send(new GetCommand({ TableName: REFERRAL_CODES_TABLE, Key: { code } }))).Item;
-      if (!row || row.uid === sub) { res.status(400).json({ ok: false, error: "invalid code" }); return; }
+      const code = typeof body.code === "string" ? body.code.trim() : "";
+      const row = await activeReferralOwner(db, code);
+      if (!emailVerified || !row || row.uid === sub) {
+        res.status(400).json({ ok: false, error: "That referral code is invalid or expired." }); return;
+      }
+      const existing = (await db.send(new GetCommand({
+        TableName: REFERRALS_TABLE, Key: { referee_uid: sub }, ConsistentRead: true,
+      }))).Item;
+      if (existing) {
+        const same = existing.code === code && existing.referrer_uid === row.uid;
+        res.status(same ? 200 : 409).json({ ok: same });
+        return;
+      }
       await db.send(new PutCommand({
         TableName: REFERRALS_TABLE,
         Item: { referee_uid: sub, referrer_uid: row.uid, code, status: "pending", createdAt: t },
@@ -781,38 +832,46 @@ async function handleReferral(body, res, sub, emailVerified) {
     if (mode === "referral-qualify") {
       const rel = (await db.send(new GetCommand({ TableName: REFERRALS_TABLE, Key: { referee_uid: sub } }))).Item;
       if (!rel || rel.status !== "pending") { res.status(200).json({ ok: true }); return; }
-      const referee = (await db.send(new GetCommand({ TableName: TABLE, Key: { uid: sub } }))).Item || {};
-      if (!emailVerified) { res.status(200).json({ ok: true, skipped: "unverified" }); return; }
-      await db.send(new UpdateCommand({
-        TableName: REFERRALS_TABLE, Key: { referee_uid: sub },
-        UpdateExpression: "SET #s = :q, qualifiedAt = :t",
-        ExpressionAttributeNames: { "#s": "status" },
-        ExpressionAttributeValues: { ":q": "qualified", ":t": t, ":p": "pending" },
-        ConditionExpression: "#s = :p",
-      }));
-      const bumped = await db.send(new UpdateCommand({
-        TableName: TABLE, Key: { uid: rel.referrer_uid },
-        UpdateExpression: "ADD referralCount :one SET updatedAt = :t",
-        ExpressionAttributeValues: { ":one": 1, ":t": t },
-        ReturnValues: "ALL_NEW",
-      }));
-      const attrs = bumped.Attributes || {};
-      const count = Number(attrs.referralCount || 0);
-      const earned = Math.floor(count / REFERRALS_PER_MONTH);
-      const current = Number(attrs.referralMonthsGranted || 0);
-      if (earned > current) {
-        const base = Number(attrs.referralExpiryAt) > t ? Number(attrs.referralExpiryAt) : t;
-        const canSetPlan = !attrs.plan || attrs.plan === "free";
-        await db.send(new UpdateCommand({
-          TableName: TABLE, Key: { uid: rel.referrer_uid },
-          UpdateExpression: canSetPlan
-            ? "SET #p = :basic, planSince = :t, referralExpiryAt = :exp, referralMonthsGranted = :n, updatedAt = :t"
-            : "SET referralExpiryAt = :exp, referralMonthsGranted = :n, updatedAt = :t",
-          ExpressionAttributeNames: { "#p": "plan" },
-          ExpressionAttributeValues: { ":basic": "basic", ":t": t, ":exp": base + 30*24*60*60*1000, ":n": earned },
-          ConditionExpression: "referralMonthsGranted <> :n",
-        }));
+      if (!emailVerified) { res.status(403).json({ ok: false, error: "Email verification is required." }); return; }
+      const owner = await activeReferralOwner(db, rel.code);
+      if (!owner || owner.uid !== rel.referrer_uid || owner.uid === sub) {
+        res.status(400).json({ ok: false, error: "That referral code is invalid or expired." }); return;
       }
+      const count = Number(owner.referralCount || 0);
+      const earned = Math.floor((count + 1) / REFERRALS_PER_MONTH);
+      const previousEarned = Number(owner.referralMonthsGranted || 0);
+      const reward = earned > previousEarned;
+      const canSetPlan = reward && (!owner.plan || owner.plan === "free");
+      const fields = ["referralCount = :next", "updatedAt = :t"];
+      const values = { ":next": count + 1, ":prev": count, ":t": t, ":code": rel.code };
+      if (reward) {
+        fields.push("referralExpiryAt = :exp", "referralMonthsGranted = :earned");
+        values[":exp"] = Math.max(Number(owner.referralExpiryAt) || 0, t) + (earned - previousEarned) * 30 * 86400000;
+        values[":earned"] = earned;
+      }
+      if (canSetPlan) {
+        fields.push("#plan = :basic", "planSince = :t");
+        values[":basic"] = "basic";
+        values[":free"] = "free";
+      }
+      await db.send(new TransactWriteCommand({ TransactItems: [
+        { Update: {
+          TableName: REFERRALS_TABLE, Key: { referee_uid: sub },
+          UpdateExpression: "SET #status = :qualified, qualifiedAt = :t",
+          ConditionExpression: "#status = :pending",
+          ExpressionAttributeNames: { "#status": "status" },
+          ExpressionAttributeValues: { ":qualified": "qualified", ":pending": "pending", ":t": t },
+        } },
+        { Update: {
+          TableName: TABLE, Key: { uid: owner.uid },
+          UpdateExpression: "SET " + fields.join(", "),
+          ConditionExpression: "attribute_not_exists(deletedAt) AND referralCode = :code AND (referralCount = :prev"
+            + (count === 0 ? " OR attribute_not_exists(referralCount)" : "") + ")"
+            + (canSetPlan ? " AND (attribute_not_exists(#plan) OR #plan = :free)" : ""),
+          ExpressionAttributeValues: values,
+          ...(canSetPlan ? { ExpressionAttributeNames: { "#plan": "plan" } } : {}),
+        } },
+      ] }));
       res.status(200).json({ ok: true });
       return;
     }
@@ -918,6 +977,7 @@ export default async function handler(req, res) {
   if (typeof body === "string") { try { body = JSON.parse(body); } catch { body = null; } }
   body = body || {};
   if (req.method === "POST" && body.mode === "cognito-email") { await handleCognitoEmail(req, body, res); return; }
+  if (req.method === "POST" && body.mode === "referral-validate") { await validateReferral(body, res); return; }
   if (req.method === "POST" && body.mode === "forgot-send") { await handleForgotSend(body, res); return; }
   if (req.method === "POST" && body.mode === "forgot-verify") { await handleForgotVerify(body, res); return; }
   if (req.method === "POST" && body.mode === "set-password") {

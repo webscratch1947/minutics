@@ -98,6 +98,7 @@ function isReservedKey(k) {
      UI preference (same class as the demo keys), never account data. */
   return k === ACTIVE_UID_KEY || k.indexOf("lt_ns_") === 0 || k.indexOf("firebase:") === 0
     || k.indexOf("CognitoIdentityServiceProvider.") === 0
+    || k === "lt_device_id_v1"
     || k === DEMO_SESSION_KEY || k === DEMO_RENEW_KEY || k === DEMO_HISTORY_KEY
     || k === "lt_onboarding_v2";
 }
@@ -221,14 +222,17 @@ function getDeviceId() {
 }
 
 function _sessionPost(body) {
-  if (!_cogCurrentUser) return Promise.resolve(null);
-  return _cogCurrentUser.getIdToken(false).then(function (tok) {
-    if (!tok) return null;
+  var owner = _cogCurrentUser;
+  if (!owner) return Promise.resolve(null);
+  return owner.getIdToken(false).then(function (tok) {
+    if (!tok || owner !== _cogCurrentUser) return null;
     return fetch(apiOrigin() + "/api/session", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": "Bearer " + tok },
       body: JSON.stringify(body)
     }).then(function (r) { return (r && r.ok) ? r.json() : null; });
+  }).then(function (result) {
+    return owner === _cogCurrentUser ? result : null;
   }).catch(function () { return null; });
 }
 
@@ -414,6 +418,13 @@ function clearAppKeys() {
     }
   } catch (e) {}
 }
+function setNativeAccount(uid) {
+  try {
+    if (window.AndroidBridge && window.AndroidBridge.setActiveAccount) {
+      window.AndroidBridge.setActiveAccount(uid || "");
+    }
+  } catch (e) {}
+}
 function restoreAccount(uid) {
   clearAppKeys();
   var raw = null;
@@ -421,7 +432,9 @@ function restoreAccount(uid) {
   if (raw) {
     try {
       var data = JSON.parse(raw);
-      Object.keys(data).forEach(function (k) { localStorage.setItem(k, data[k]); });
+      Object.keys(data).forEach(function (k) {
+        if (!isReservedKey(k)) localStorage.setItem(k, data[k]);
+      });
     } catch (e) {}
   }
   setMarker(uid);
@@ -454,15 +467,11 @@ function reconcileStorage(user) {
       restoreAccount(user.uid);
       return true;
     }
-    if (appKeys().length > 0) { /* first run of this feature / migration */
-      setMarker(user.uid);
-      return false;
-    }
     restoreAccount(user.uid);
     return true;
   }
   /* Signed out: park current data under its owner and wipe live keys. */
-  var owner = marker || _lastSeenUid;
+  var owner = marker;
   var changed = false;
   if (owner) {
     if (appKeys().length > 0) { snapshotAccount(owner); }
@@ -785,6 +794,7 @@ window.LTAuth = {
   deleteAccount: function () {
     var cu = _cogUser;
     if (!cu) return Promise.reject(new Error("Not signed in — log in again first."));
+    var cuAccountUid = _cogCurrentUser && _cogCurrentUser.uid;
     /* Capture the id token BEFORE deleteUser() clears the cached session.
        BUG FIX (23 Oct 2026): this used to call cu.getIdToken() on the RAW
        CognitoUser — that method only exists on the wrapper — the TypeError
@@ -807,6 +817,10 @@ window.LTAuth = {
       return new Promise(function (resolve, reject) {
         cu.deleteUser(function (err) {
           if (err) { reject(new Error((err && err.message) || "Could not delete account")); return; }
+          try {
+            var bridge = window.AndroidBridge;
+            if (bridge && bridge.deleteAccountData) bridge.deleteAccountData(cuAccountUid);
+          } catch (e) {}
           var done = function () { try { localStorage.removeItem("lt_running_timer_start_v1"); localStorage.removeItem("lt_pending_timer_cat_v1"); } catch (e) {} resolve(); };
           if (!idt || typeof fetch !== "function") {
             if (!idt) console.error("delete-account: no id token — ledger cleanup skipped (ghost risk)");
@@ -1409,8 +1423,30 @@ function renderGate(mode) {
     setLoading(true);
 
     if (isSignup) {
-            try { var _ref=readReferralCode(); if(_ref) sessionStorage.setItem('lt_pending_referral',_ref); }catch(e){}
-      cognitoSignUp(email, password);
+      var referral = readReferralCode() || sessionStorage.getItem("lt_pending_referral") || "";
+      if (!referral) { cognitoSignUp(email, password); return; }
+      if (!/^\d{8}$/.test(referral)) {
+        setLoading(false);
+        showError("Enter all 8 digits of your referral code.");
+        return;
+      }
+      fetch(apiOrigin() + "/api/session", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "referral-validate", code: referral }),
+      }).then(function (response) {
+        if (!gate.isConnected) return;
+        if (!response.ok) {
+          if (response.status === 400) sessionStorage.removeItem("lt_pending_referral");
+          throw new Error(response.status === 400 ? "That referral code is invalid or expired." : "Could not check the referral code. Try again.");
+        }
+        sessionStorage.removeItem("lt_pending_referral");
+        sessionStorage.setItem("lt_signup_referral_" + email.toLowerCase(), referral);
+        cognitoSignUp(email, password);
+      }).catch(function (error) {
+        if (!gate.isConnected) return;
+        setLoading(false);
+        showError(error.message);
+      });
     } else {
       cognitoLogin(email, password);
     }
@@ -1434,7 +1470,7 @@ window.__refPaste=function(ev,el){ ev.preventDefault(); var digits=((ev.clipboar
 function readReferralCode() {
   var code = "";
   for (var i = 1; i <= 8; i++) { var el = document.getElementById("lt-auth-referral-" + i); if (el) code += (el.value || "").replace(/\D/g, "").slice(0,1); }
-  return code.length === 8 ? code : "";
+  return code;
 }
 
 function cognitoSignUp(email, password) {
@@ -2253,24 +2289,16 @@ setTimeout(function () {
    the body below is the unchanged downstream logic (demo, storage
    namespacing, gate, route landing). */
 function flushPendingReferral(user) {
-  try {
-    var code = sessionStorage.getItem('lt_pending_referral');
-    if (!code || !user || !LTAuth.getToken) return;
-    LTAuth.getToken().then(function (tok) {
-      if (!tok) return;
-      fetch(apiOrigin() + '/api/session', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
-        body: JSON.stringify({ mode: 'referral-claim', code: code })
-      }).then(function (r) {
-        if (!r.ok) return;
-        sessionStorage.removeItem('lt_pending_referral');
-        return fetch(apiOrigin() + '/api/session', {
-          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
-          body: JSON.stringify({ mode: 'referral-qualify' })
-        });
-      });
-    }).catch(function () {});
-  } catch (e) {}
+  if (!user || !user.email) return;
+  var key = "lt_signup_referral_" + user.email.toLowerCase();
+  var code = sessionStorage.getItem(key);
+  if (!code) return;
+  _sessionPost({ mode: "referral-claim", code: code }).then(function (claim) {
+    if (!claim || !claim.ok) return;
+    return _sessionPost({ mode: "referral-qualify" }).then(function (result) {
+      if (result && result.ok) sessionStorage.removeItem(key);
+    });
+  }).catch(function () {});
 }
 
 function handleAuthUser(user) {
@@ -2307,7 +2335,7 @@ function handleAuthUser(user) {
        email ("Your data stays on this device") and the session claim never
        posted an ID token — so no ledger row appeared in the admin panel. */
     _cogCurrentUser = user;
-    flushPendingReferral(user);
+    if (_justSignedUp) flushPendingReferral(user);
     /* Surface the authenticated UI FIRST — no storage/session side effect
        below may ever strand the user on the opaque gate (white screen). */
     document.body.classList.add("lt-authed");
@@ -2329,6 +2357,7 @@ function handleAuthUser(user) {
     }, 2500);
     /* Swap per-account storage BEFORE any UI reads it. */
     try { storageChanged = reconcileStorage(user); } catch (e) { storageChanged = false; }
+    setNativeAccount(user.uid);
     /* Early Access Demo has been removed (DEMO_MODE=false): a browser
        that ever ran a demo now gets a free Lifetime plan on any real
        sign-in. Demo data itself is never imported — wipeDemoData already
@@ -2423,6 +2452,7 @@ function handleAuthUser(user) {
        screen. MUST run before reconcileStorage(null), which clears the
        marker. */
     if (_authTryRecover("got a null user while still signed in")) return;
+    setNativeAccount("");
     /* Genuine sign-out: drop the offline-recovery marker so the 7s
        fallback can't pull a signed-out user back into the app. */
     try { localStorage.removeItem("lt_last_uid"); } catch (e) {}
