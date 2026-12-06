@@ -36,6 +36,14 @@ function activeOwner() {
   return window.LTAuth?.currentUser()?.uid || "";
 }
 
+function backupOwner(backup) {
+  if (backup.version === 2) return backup.owner;
+  // Version 1 exported the signed-in account's last UID among its live
+  // keys. Snapshot names identify parked accounts, never the live data.
+  if (backup.version === 1) return backup.data.lt_last_uid;
+  return null;
+}
+
 /* ── Export ────────────────────────────────────────────────────────────── */
 export function buildBackup() {
   var data = {};
@@ -138,8 +146,15 @@ export function loadDataFile(file) {
     if (!backup) {
       return { ok: false, message: "This is not a valid Minutics backup file." };
     }
-    if (!owner || owner !== activeOwner() || backup.version !== 2 || backup.owner !== owner) {
-      return { ok: false, message: "Sign in to the account that exported this backup. Older backups without an account ID must be exported again." };
+    if (!owner || owner !== activeOwner()) {
+      return { ok: false, message: "Sign in to Minutics and try loading the backup again." };
+    }
+    var sourceOwner = backupOwner(backup);
+    if (typeof sourceOwner !== "string" || !sourceOwner) {
+      return { ok: false, message: "This backup has no account ID. Export a new copy from the original device if it still has your data." };
+    }
+    if (sourceOwner !== owner) {
+      return { ok: false, message: "This backup belongs to a different Minutics account. Sign in to the original account to load it." };
     }
     var data = backup.data;
     /* Scan BEFORE the plan gate so a bypassed UI still hits the
