@@ -984,10 +984,20 @@
             aspect-ratio: 1.55;
             margin-bottom: 22px;
             border-radius: 15px;
-            background: url("/shots/more-tools.png") 0 50% / 300% auto no-repeat;
+            display: grid;
+            place-items: center;
+            padding: 10px;
+            background: #fff9;
         }
-        .feature-notes .feature-art { background-position-x: 50%; }
-        .feature-loan .feature-art { background-position-x: 100%; }
+        .feature-art img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            max-height: 220px;
+            min-height: 0;
+            object-fit: contain;
+        }
+        .feature-frog .feature-art { background-position-x: 100%; }
         @media (prefers-reduced-motion: no-preference) {
             .feature-art { transition: transform .45s var(--ease); }
             .feature-card:hover .feature-art { transform: perspective(500px) rotateY(16deg) translateX(8px); }
@@ -1221,19 +1231,19 @@
                 <h2 id="guide-title">A closer look at the tools</h2>
                 <div class="feature-grid">
                     <article class="feature-card feature-scroll">
-                        <div class="feature-art" aria-hidden="true"></div>
+                        <div class="feature-art"><img src="/shots/doom-scroll-report.jpg" width="720" height="234" alt="Today and This week tabs with Instagram, YouTube, and Facebook counts" loading="lazy" decoding="async"></div>
                         <h3>Doom Scroll Stopper</h3>
                         <p>See how many reels and shorts you've watched in supported apps when Android Accessibility is enabled.</p>
                     </article>
                     <article class="feature-card feature-notes">
-                        <div class="feature-art" aria-hidden="true"></div>
+                        <div class="feature-art"><img src="/shots/knowledge-gram-app.jpg" width="359" height="357" alt="Knowledge Gram tile in the Minutics Life Hub" loading="lazy" decoding="async"></div>
                         <h3>Knowledge Gram</h3>
-                        <p>Keep a record of what you learn each day.</p>
+                        <p>Explore bite-sized learning infographics in the Life Hub.</p>
                     </article>
                     <article class="feature-card feature-loan">
-                        <div class="feature-art" aria-hidden="true"></div>
-                        <h3>EMI Calculator</h3>
-                        <p>Estimate a monthly loan payment from the amount, interest rate, and term.</p>
+                        <div class="feature-art"><img src="/shots/eat-the-frog-app.jpg" width="730" height="282" alt="Eat the Frog task card on the Minutics Timer tab" loading="lazy" decoding="async"></div>
+                        <h3>Eat the Frog</h3>
+                        <p>Pick your most important tasks and tackle the hardest one first.</p>
                     </article>
                 </div>
             </div>
