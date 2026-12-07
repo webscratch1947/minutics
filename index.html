@@ -967,7 +967,7 @@
         .feature-gallery { background: var(--paper); scroll-margin-top: 76px; }
         .feature-grid {
             display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 16px;
             margin-top: 32px;
         }
@@ -997,10 +997,35 @@
             min-height: 0;
             object-fit: contain;
         }
-        .feature-frog .feature-art { background-position-x: 100%; }
+        .feature-frog {
+            grid-column: 1 / -1;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 2.3fr);
+            align-items: center;
+            gap: clamp(18px, 4vw, 54px);
+        }
+        .feature-frog .feature-art {
+            display: block;
+            aspect-ratio: auto;
+            margin: 0;
+            background: transparent;
+            padding: 0;
+        }
+        .feature-frog .feature-art img {
+            height: auto;
+            max-height: none;
+            border-radius: 12px;
+        }
+        .feature-frog .feature-art:focus-visible {
+            outline: 2px solid currentColor;
+            outline-offset: 4px;
+        }
+        @media (max-width: 720px) {
+            .feature-frog { grid-template-columns: 1fr; }
+        }
         @media (prefers-reduced-motion: no-preference) {
             .feature-art { transition: transform .45s var(--ease); }
-            .feature-card:hover .feature-art { transform: perspective(500px) rotateY(16deg) translateX(8px); }
+            .feature-card:not(.feature-frog):hover .feature-art { transform: perspective(500px) rotateY(16deg) translateX(8px); }
         }
         @media (max-width: 720px) {
             .feature-grid { grid-template-columns: 1fr; }
@@ -1240,10 +1265,12 @@
                         <h3>Knowledge Gram</h3>
                         <p>Explore bite-sized learning infographics in the Life Hub.</p>
                     </article>
-                    <article class="feature-card feature-loan">
-                        <div class="feature-art"><img src="/shots/eat-the-frog-app.jpg" width="730" height="282" alt="Eat the Frog task card on the Minutics Timer tab" loading="lazy" decoding="async"></div>
-                        <h3>Eat the Frog</h3>
-                        <p>Pick your most important tasks and tackle the hardest one first.</p>
+                    <article class="feature-card feature-frog">
+                        <div>
+                            <h3>Eat the Frog</h3>
+                            <p>Pick your most important tasks and tackle the hardest one first.</p>
+                        </div>
+                        <a class="feature-art" href="/shots/eat-the-frog-app.jpg" target="_blank" rel="noopener" aria-label="Open the full-size Eat the Frog screenshot in a new tab"><img src="/shots/eat-the-frog-app.jpg" width="730" height="282" alt="Eat the Frog task card on the Minutics Timer tab" loading="lazy" decoding="async"></a>
                     </article>
                 </div>
             </div>
