@@ -926,20 +926,19 @@
             .hub-tools { margin-top: 20px; }
         }
 
-        .backup-section, .android-guide { padding: clamp(55px, 9vw, 148px) 0; }
+        .backup-section, .feature-gallery { padding: clamp(55px, 9vw, 148px) 0; }
         .backup-section { background: #dce8e0; }
-        .android-guide { scroll-margin-top: 72px; background: var(--paper); }
-        .backup-layout, .guide-layout {
+        .backup-layout {
             display: grid;
             grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
             gap: clamp(26px, 7vw, 112px);
             align-items: center;
         }
-        .backup-section h2, .android-guide h2 {
+        .backup-section h2, .feature-gallery h2 {
             font-size: clamp(2.4rem, 5vw, 5rem);
             line-height: 1.04;
         }
-        .backup-section p, .guide-answers p {
+        .backup-section p {
             max-width: 36rem;
             margin-top: 16px;
             line-height: 1.65;
@@ -961,14 +960,142 @@
             object-position: center 62%;
             display: block;
         }
-        .guide-layout { align-items: start; }
-        .android-guide .btn { margin-top: 22px; }
-        .guide-answers details { border-top: 1px solid var(--hairline-2); padding: 17px 0; }
-        .guide-answers details:last-child { border-bottom: 1px solid var(--hairline-2); }
-        .guide-answers summary { font-weight: 650; cursor: pointer; }
-        .guide-answers p { margin-top: 10px; }
         @media (max-width: 720px) {
-            .backup-layout, .guide-layout { grid-template-columns: 1fr; }
+            .backup-layout { grid-template-columns: 1fr; }
+        }
+
+        .feature-gallery { background: var(--paper); scroll-margin-top: 76px; }
+        .feature-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 16px;
+            margin-top: 32px;
+        }
+        .feature-card {
+            border-radius: 24px;
+            padding: clamp(18px, 3vw, 34px);
+            background: #ead7b1;
+        }
+        .feature-scroll { background: #172a35; color: #fff7e9; }
+        .feature-notes { background: #dce9de; }
+        .feature-card h3 { color: inherit; font-size: clamp(1.5rem, 2.4vw, 2.4rem); }
+        .feature-card p { margin-top: 8px; line-height: 1.6; }
+        .feature-art {
+            height: 155px;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: center;
+            gap: 6px;
+            margin-bottom: 15px;
+            transform-origin: 20% 50%;
+        }
+        .feature-art span { font: 500 clamp(3.8rem, 7vw, 7rem)/.85 var(--display); }
+        .feature-art small { font-family: var(--mono); letter-spacing: .09em; }
+        .feature-art i { width: 62%; height: 15px; border-radius: 12px; background: #789d88; }
+        .feature-art i:nth-child(2) { width: 43%; background: #a5bfb0; }
+        .feature-art i:nth-child(3) { width: 53%; background: #94b09b; }
+        @media (prefers-reduced-motion: no-preference) {
+            .feature-art { transition: transform .45s var(--ease); }
+            .feature-card:hover .feature-art { transform: perspective(500px) rotateY(16deg) translateX(8px); }
+        }
+        @media (max-width: 720px) {
+            .feature-grid { grid-template-columns: 1fr; }
+            .feature-art { height: 104px; }
+        }
+        #download { padding: clamp(45px, 7vw, 110px) 0 0; }
+        .cta-final {
+            background: var(--paper);
+            border: 1px solid var(--hairline);
+            border-radius: 28px;
+            margin: 0 var(--edge) 0;
+            padding: 90px var(--edge);
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .cta-final::before {
+            content: "";
+            position: absolute;
+            left: 50%;
+            top: -40%;
+            width: 600px;
+            height: 600px;
+            transform: translateX(-50%);
+            background: radial-gradient(circle, rgba(191, 138, 45, .16), transparent 65%);
+            pointer-events: none;
+        }
+
+        .cta-final h2 {
+            font-size: clamp(32px, 5vw, 56px);
+            line-height: 1.1;
+            max-width: 760px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        .cta-final .lede {
+            margin: 22px auto 0;
+            max-width: 480px;
+            color: var(--ink-soft);
+            font-size: 16px;
+            line-height: 1.6;
+            position: relative;
+            z-index: 1;
+        }
+
+        .cta-actions {
+            margin-top: 38px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            flex-wrap: wrap;
+            position: relative;
+            z-index: 1;
+        }
+
+        .cta-live {
+            margin-top: 46px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            font-family: var(--mono);
+            font-size: 13px;
+            color: var(--ink-soft);
+            border-top: 1px solid var(--hairline);
+            padding-top: 26px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .cta-live-row {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            text-align: center;
+        }
+
+        .cta-live b {
+            color: var(--ink);
+            font-weight: 600;
+        }
+
+        .cta-live-sub {
+            color: var(--ink-faint);
+        }
+
+        @media (max-width:720px) {
+            .cta-final {
+                margin: 0 calc(6px - var(--edge));
+                padding: 64px 22px;
+                border-radius: 22px;
+            }
         }
     </style>
 </head>
@@ -993,7 +1120,7 @@
         <nav class="links" aria-label="Primary">
             <a href="#day">A day inside</a>
             <a href="#life-hub">Life Hub</a>
-            <a href="#android-guide">Android guide</a>
+            <a href="#android-guide">More tools</a>
             <a href="https://play.google.com/store/apps/details?id=com.minutics.app&amp;hl=en">Download</a>
         </nav>
         <div class="nav-cta">
@@ -1096,25 +1223,52 @@
                 </figure>
             </div>
         </section>
-        <section id="android-guide" class="android-guide" aria-labelledby="guide-title">
-            <div class="wrap guide-layout">
-                <div>
-                    <h2 id="guide-title">Using Minutics on Android</h2>
-                    <a class="btn btn-primary" href="https://play.google.com/store/apps/details?id=com.minutics.app&amp;hl=en">Get it on Google Play</a>
+        <section id="android-guide" class="feature-gallery" aria-labelledby="guide-title">
+            <div class="wrap">
+                <h2 id="guide-title">A closer look at the tools</h2>
+                <div class="feature-grid">
+                    <article class="feature-card feature-scroll">
+                        <div class="feature-art" aria-hidden="true"><span>12</span><small>SHORTS WATCHED</small></div>
+                        <h3>Doom Scroll Stopper</h3>
+                        <p>See how many reels and shorts you've watched in supported apps when Android Accessibility is enabled.</p>
+                    </article>
+                    <article class="feature-card feature-notes">
+                        <div class="feature-art" aria-hidden="true"><i></i><i></i><i></i></div>
+                        <h3>Knowledge Gram</h3>
+                        <p>Keep a record of what you learn each day.</p>
+                    </article>
+                    <article class="feature-card feature-loan">
+                        <div class="feature-art" aria-hidden="true"><span>₹</span><small>MONTHLY PAYMENT</small></div>
+                        <h3>EMI Calculator</h3>
+                        <p>Estimate a monthly loan payment from the amount, interest rate, and term.</p>
+                    </article>
                 </div>
-                <div class="guide-answers">
-                    <details>
-                        <summary>How do I see what I've learned over time?</summary>
-                        <p>Open Knowledge Gram in the Life Hub to log what you learn each day.</p>
-                    </details>
-                    <details>
-                        <summary>How do I count reels and shorts?</summary>
-                        <p>Open Doom Scroll Stopper in the Life Hub. Enable Android Accessibility for Minutics to count reels and shorts in supported apps.</p>
-                    </details>
-                    <details>
-                        <summary>Can I estimate a loan payment?</summary>
-                        <p>Open EMI Calculator in the Life Hub to estimate the monthly payment from the loan amount, interest rate, and term.</p>
-                    </details>
+            </div>
+        </section>
+
+        <section id="download">
+            <div class="wrap">
+                <div class="cta-final">
+                    <p class="eyebrow" style="justify-content:center;">Available on Android</p>
+                    <h2>Get Minutics.</h2>
+                    <p class="lede">Track your time, build routines, and protect your focus with Minutics for Android.</p>
+                    <div class="cta-actions">
+                        <a href="https://play.google.com/store/apps/details?id=com.minutics.app&amp;hl=en" class="btn btn-primary">Get it on Google Play
+                        </a>
+                        <a href="#top" class="btn btn-ghost">Back to the top</a>
+                    </div>
+
+                    <div class="cta-live">
+                        <span class="cta-live-row">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round">
+                                <circle cx="12" cy="13" r="8" />
+                                <path d="M12 9v4l2.5 2.5M9 2h6M12 2v2" />
+                            </svg>
+                            You've spent <b id="ctaTimer">0:00</b> with us just now.
+                        </span>
+                        <span class="cta-live-sub">Make it count.</span>
+                    </div>
                 </div>
             </div>
         </section>
@@ -1195,20 +1349,20 @@
                 document.getElementById('ctaTimer'),
                 document.getElementById('footTimer'),
             ];
-            function fmt(ms, withLabel) {
+            function fmt(ms) {
                 const total = Math.floor(ms / 1000);
                 const m = Math.floor(total / 60);
                 const s = total % 60;
-                const mm = String(m).padStart(m > 9 || !withLabel ? 2 : 1, '0');
+                const mm = String(m).padStart(m > 9 ? 2 : 1, '0');
                 const ss = String(s).padStart(2, '0');
                 return `${mm}:${ss}`;
             }
             function tick() {
                 const elapsed = Date.now() - start;
-                if (targets[0]) targets[0].textContent = fmt(elapsed, true);
-                if (targets[1]) targets[1].textContent = fmt(elapsed, true).replace(/^0/, '');
-                if (targets[2]) targets[2].textContent = fmt(elapsed, true).replace(/^0/, '');
-                if (targets[3]) targets[3].textContent = fmt(elapsed, true) + ' spent here';
+                if (targets[0]) targets[0].textContent = fmt(elapsed);
+                if (targets[1]) targets[1].textContent = fmt(elapsed);
+                if (targets[2]) targets[2].textContent = fmt(elapsed);
+                if (targets[3]) targets[3].textContent = fmt(elapsed) + ' spent here';
                 requestAnimationFrame(() => setTimeout(tick, 1000 - (Date.now() - start) % 1000));
             }
             tick();
