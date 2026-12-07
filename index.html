@@ -964,71 +964,37 @@
             .backup-layout { grid-template-columns: 1fr; }
         }
 
-        .feature-gallery { background: var(--paper); scroll-margin-top: 76px; }
+        .feature-gallery { background: var(--paper); scroll-margin-top: 76px; padding: clamp(48px, 6vw, 86px) 0; }
+        .feature-gallery .wrap { max-width: 1120px; }
+        .feature-gallery h2 { font-size: clamp(2rem, 4vw, 3.6rem); }
         .feature-grid {
             display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 16px;
-            margin-top: 32px;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 14px;
+            margin-top: 22px;
         }
         .feature-card {
-            border-radius: 24px;
-            padding: clamp(18px, 3vw, 34px);
+            border-radius: 18px;
+            padding: 16px;
             background: #ead7b1;
         }
         .feature-scroll { background: #172a35; color: #fff7e9; }
         .feature-notes { background: #dce9de; }
-        .feature-card h3 { color: inherit; font-size: clamp(1.5rem, 2.4vw, 2.4rem); }
-        .feature-card p { margin-top: 8px; line-height: 1.6; }
-        .feature-art {
-            aspect-ratio: 1.55;
-            margin-bottom: 22px;
-            border-radius: 15px;
-            display: grid;
-            place-items: center;
-            padding: 10px;
-            background: #fff9;
-        }
-        .feature-art img {
-            display: block;
-            width: 100%;
-            height: 100%;
-            max-height: 220px;
-            min-height: 0;
-            object-fit: contain;
-        }
-        .feature-frog {
-            grid-column: 1 / -1;
-            display: grid;
-            grid-template-columns: minmax(0, 1fr) minmax(0, 2.3fr);
-            align-items: center;
-            gap: clamp(18px, 4vw, 54px);
-        }
-        .feature-frog .feature-art {
-            display: block;
-            aspect-ratio: auto;
-            margin: 0;
-            background: transparent;
-            padding: 0;
-        }
-        .feature-frog .feature-art img {
-            height: auto;
-            max-height: none;
-            border-radius: 12px;
-        }
-        .feature-frog .feature-art:focus-visible {
-            outline: 2px solid currentColor;
-            outline-offset: 4px;
+        .feature-card h3 { color: inherit; font-size: clamp(1.4rem, 2.1vw, 1.85rem); }
+        .feature-card p { margin-top: 6px; line-height: 1.5; }
+        .feature-art { display: grid; place-items: center; height: 180px; margin-bottom: 14px; }
+        .feature-art img { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; border-radius: 9px; min-height: 0; }
+        .feature-art > img { height: 100%; object-fit: contain; }
+        .feature-frog .feature-art { height: auto; }
+        .feature-frog .feature-art img { width: 100%; height: auto; }
+        .feature-frog .feature-art:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+        @media (min-width: 721px) {
+            .feature-card { display: flex; flex-direction: column; }
+            .feature-card .feature-art { order: -1; }
+            .feature-card:not(.feature-frog) .feature-art { height: 220px; }
         }
         @media (max-width: 720px) {
-            .feature-frog { grid-template-columns: 1fr; }
-        }
-        @media (prefers-reduced-motion: no-preference) {
-            .feature-art { transition: transform .45s var(--ease); }
-            .feature-card:not(.feature-frog):hover .feature-art { transform: perspective(500px) rotateY(16deg) translateX(8px); }
-        }
-        @media (max-width: 720px) {
-            .feature-grid { grid-template-columns: 1fr; }
+            .feature-grid { grid-template-columns: 1fr; max-width: 420px; margin-inline: auto; }
         }
         #download { padding: clamp(45px, 7vw, 110px) 0 0; }
         .cta-final {
@@ -1270,7 +1236,7 @@
                             <h3>Eat the Frog</h3>
                             <p>Pick your most important tasks and tackle the hardest one first.</p>
                         </div>
-                        <a class="feature-art" href="/shots/eat-the-frog-app.jpg" target="_blank" rel="noopener" aria-label="Open the full-size Eat the Frog screenshot in a new tab"><img src="/shots/eat-the-frog-app.jpg" width="730" height="282" alt="Eat the Frog task card on the Minutics Timer tab" loading="lazy" decoding="async"></a>
+                        <a class="feature-art" href="/shots/eat-the-frog-full.jpg" target="_blank" rel="noopener" aria-label="Open the full-size Eat the Frog screenshot in a new tab"><img src="/shots/eat-the-frog-full.jpg" width="716" height="646" alt="Complete Eat the Frog panel with progress and all three task rows" loading="lazy" decoding="async"></a>
                     </article>
                 </div>
             </div>
