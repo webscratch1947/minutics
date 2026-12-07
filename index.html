@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Minutics — Make every minute count.</title>
+    <title>Minutics. Make every minute count.</title>
     <meta name="description"
         content="Minutics for Android tracks activities, shows how you spend your time, and helps you focus with app blocking, routine tools, and a daily journal." />
     <link rel="icon" type="image/png"
@@ -140,14 +140,6 @@
             display: flex;
             align-items: center;
             gap: 10px;
-        }
-
-        .eyebrow::before {
-            content: "";
-            width: 22px;
-            height: 1px;
-            background: var(--brass-deep);
-            display: inline-block;
         }
 
         h1,
@@ -734,10 +726,6 @@
             color: var(--brass-light);
         }
 
-        .math .eyebrow::before {
-            background: var(--brass-light);
-        }
-
         .math h2 {
             color: var(--cream);
             margin-top: 18px;
@@ -866,404 +854,6 @@
             }
         }
 
-        /* ============================================================
-     5. TIMELINE — "a day inside Minutics"
-     ============================================================ */
-        .timeline {
-            position: relative;
-            margin-top: 10px;
-        }
-
-        .timeline .rail {
-            position: absolute;
-            left: 100px;
-            top: 0;
-            bottom: 0;
-            width: 1px;
-            background: repeating-linear-gradient(to bottom, var(--hairline-2) 0 2px, transparent 2px 10px);
-        }
-
-        @media (max-width:720px) {
-            .timeline .rail {
-                left: 20px;
-            }
-        }
-
-        .tl-row {
-            display: grid;
-            grid-template-columns: 100px 1fr;
-            gap: 34px;
-            padding: 30px 0;
-            position: relative;
-        }
-
-        .tl-row+.tl-row {
-            border-top: 1px solid var(--hairline);
-        }
-
-        .tl-time {
-            font-family: var(--mono);
-            font-size: 14px;
-            color: var(--brass-deep);
-            font-weight: 600;
-            padding-top: 3px;
-        }
-
-        .tl-dot {
-            position: absolute;
-            left: 96px;
-            top: 36px;
-            width: 9px;
-            height: 9px;
-            border-radius: 50%;
-            background: var(--paper);
-            border: 2px solid var(--brass-deep);
-        }
-
-        @media (max-width:720px) {
-            .tl-row {
-                grid-template-columns: 1fr;
-                gap: 8px;
-                padding-left: 40px;
-            }
-
-            .tl-dot {
-                left: 16px;
-                top: 34px;
-            }
-
-            .tl-time {
-                padding-top: 0;
-            }
-        }
-
-        .tl-body h3 {
-            font-size: 19px;
-            font-weight: 500;
-        }
-
-        .tl-body p {
-            margin-top: 8px;
-            color: var(--ink-soft);
-            font-size: 15px;
-            line-height: 1.65;
-            max-width: 560px;
-        }
-
-        .tl-tag {
-            display: inline-block;
-            margin-top: 12px;
-            font-family: var(--mono);
-            font-size: 11px;
-            letter-spacing: .06em;
-            text-transform: uppercase;
-            color: var(--brass-deep);
-            background: rgba(191, 138, 45, .1);
-            border: 1px solid rgba(191, 138, 45, .25);
-            padding: 4px 10px;
-            border-radius: 999px;
-        }
-
-        /* ============================================================
-     6. COMPLICATIONS — glass toggle pills (dark, glowing edge)
-     ============================================================ */
-        .complications-note {
-            margin: -24px 0 28px;
-            font-size: 13px;
-            color: var(--ink-faint);
-            font-style: italic;
-        }
-
-        .complications-panel {
-            background: linear-gradient(180deg, #16223A, var(--navy-deep) 45%);
-            border-radius: 28px;
-            padding: 8px;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .complications-panel::before {
-            content: "";
-            position: absolute;
-            inset: 0;
-            background: radial-gradient(50% 55% at 15% 0%, rgba(14, 107, 71, .10), transparent 60%),
-                radial-gradient(45% 50% at 100% 100%, rgba(191, 138, 45, .16), transparent 60%);
-            pointer-events: none;
-        }
-
-        .grid-complications {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 14px;
-            padding: 22px;
-            position: relative;
-            z-index: 1;
-        }
-
-        @media (max-width: 760px) {
-            .grid-complications {
-                grid-template-columns: 1fr;
-                padding: 14px;
-            }
-        }
-
-        /* --- the pill itself --- */
-        .pill {
-            --glow: 191, 138, 45;
-            /* default: brass, rgb triplet */
-            position: relative;
-            display: flex;
-            align-items: center;
-            gap: 18px;
-            padding: 16px 20px;
-            border-radius: 999px;
-            background: linear-gradient(180deg, #23262F 0%, #14161C 100%);
-            border: 1px solid rgba(255, 255, 255, .07);
-            isolation: isolate;
-            overflow: hidden;
-            cursor: pointer;
-            user-select: none;
-            -webkit-tap-highlight-color: transparent;
-            transition: transform .35s var(--ease), border-color .4s ease;
-        }
-
-        .pill:hover {
-            transform: translateY(-2px);
-        }
-
-        .pill:active {
-            transform: translateY(0);
-        }
-
-        .pill::before {
-            /* soft glass highlight across the top */
-            content: "";
-            position: absolute;
-            inset: 0;
-            border-radius: inherit;
-            background: linear-gradient(180deg, rgba(255, 255, 255, .10), transparent 45%);
-            pointer-events: none;
-        }
-
-        .pill::after {
-            /* glow bloom, left edge */
-            content: "";
-            position: absolute;
-            left: -30px;
-            top: 50%;
-            width: 150px;
-            height: 150px;
-            transform: translateY(-50%);
-            background: radial-gradient(circle, rgba(var(--glow), .55), transparent 70%);
-            filter: blur(18px);
-            opacity: .45;
-            transition: opacity .5s ease;
-            pointer-events: none;
-            z-index: -1;
-        }
-
-        .pill.is-on::after {
-            opacity: .85;
-        }
-
-        .pill.is-on {
-            border-color: rgba(var(--glow), .55);
-        }
-
-        .pill-icon {
-            flex: none;
-            width: 42px;
-            height: 42px;
-            border-radius: 50%;
-            border: 1px solid rgba(255, 255, 255, .14);
-            background: rgba(255, 255, 255, .03);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #F1ECE0;
-            position: relative;
-            z-index: 1;
-            transition: box-shadow .4s ease;
-        }
-
-        .pill.is-on .pill-icon {
-            box-shadow: 0 0 0 1px rgba(var(--glow), .5), 0 0 16px rgba(var(--glow), .55);
-            color: #fff;
-        }
-
-        .pill-icon svg {
-            width: 19px;
-            height: 19px;
-        }
-
-        .pill-divider {
-            width: 1px;
-            align-self: stretch;
-            background: rgba(255, 255, 255, .12);
-            flex: none;
-        }
-
-        .pill-text {
-            flex: 1 1 auto;
-            min-width: 0;
-            position: relative;
-            z-index: 1;
-        }
-
-        .pill-text h3 {
-            font-family: var(--body);
-            font-weight: 700;
-            font-size: 15.5px;
-            color: #F5F1E7;
-            letter-spacing: -.01em;
-            margin: 0;
-        }
-
-        .pill-text p {
-            margin-top: 5px;
-            font-family: var(--mono);
-            font-size: 10px;
-            letter-spacing: .14em;
-            text-transform: uppercase;
-            color: #8A93A6;
-        }
-
-        /* --- toggle switch, right side --- */
-        .pill-switch {
-            flex: none;
-            width: 64px;
-            height: 32px;
-            border-radius: 999px;
-            background: rgba(255, 255, 255, .06);
-            border: 1px solid rgba(255, 255, 255, .14);
-            position: relative;
-            z-index: 1;
-            display: flex;
-            align-items: center;
-            padding: 3px;
-            transition: background .4s ease, border-color .4s ease;
-        }
-
-        .pill.is-on .pill-switch {
-            background: rgba(var(--glow), .28);
-            border-color: rgba(var(--glow), .5);
-        }
-
-        .pill-switch .knob {
-            width: 24px;
-            height: 24px;
-            border-radius: 50%;
-            background: linear-gradient(180deg, #fff, #DCD9D0);
-            box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
-            transform: translateX(0);
-            transition: transform .4s var(--ease);
-        }
-
-        .pill.is-on .pill-switch .knob {
-            transform: translateX(32px);
-        }
-
-        .pill-switch .lbl {
-            position: absolute;
-            inset: 0;
-            display: flex;
-            align-items: center;
-            font-family: var(--mono);
-            font-size: 9px;
-            letter-spacing: .08em;
-            color: #8A93A6;
-        }
-
-        .pill-switch .lbl-off {
-            justify-content: flex-end;
-            padding-right: 9px;
-        }
-
-        .pill-switch .lbl-on {
-            justify-content: flex-start;
-            padding-left: 9px;
-            opacity: 0;
-            color: #fff;
-        }
-
-        .pill.is-on .lbl-off {
-            opacity: 0;
-        }
-
-        .pill.is-on .lbl-on {
-            opacity: 1;
-        }
-
-        .comp-desc {
-            padding: 6px 30px 26px;
-            font-size: 13px;
-            color: #A79E8C;
-            line-height: 1.6;
-            position: relative;
-            z-index: 1;
-            max-width: 92%;
-        }
-
-        @media (max-width: 640px) {
-            .complications-panel {
-                padding: 4px;
-                border-radius: 22px;
-            }
-
-            .grid-complications {
-                padding: 10px;
-                gap: 10px;
-            }
-
-            .pill {
-                padding: 12px 14px;
-                gap: 12px;
-            }
-
-            .pill-icon {
-                width: 34px;
-                height: 34px;
-            }
-
-            .pill-icon svg {
-                width: 16px;
-                height: 16px;
-            }
-
-            .pill-text h3 {
-                font-size: 14px;
-            }
-
-            .pill-text p {
-                font-size: 9px;
-                letter-spacing: .1em;
-            }
-
-            .pill-switch {
-                width: 50px;
-                height: 28px;
-            }
-
-            .pill-switch .knob {
-                width: 20px;
-                height: 20px;
-            }
-
-            .pill.is-on .pill-switch .knob {
-                transform: translateX(22px);
-            }
-
-            .pill-switch .lbl {
-                font-size: 8px;
-            }
-
-            .comp-desc {
-                padding: 6px 10px 20px;
-                max-width: 100%;
-                font-size: 12.5px;
-            }
-        }
-
         /* --- pill-style CTA buttons (icon + label, no switch) reuse the same shell --- */
         .btn-pill {
             --glow: 191, 138, 45;
@@ -1329,7 +919,7 @@
         }
 
         /* ============================================================
-     6b. PHONE STACK — real screens, layered behind one another
+     6b. PHONE STACK. real screens, layered behind one another
      ============================================================ */
         .stack {
             position: relative;
@@ -1426,67 +1016,6 @@
                 width: 198px;
                 margin-left: -99px;
             }
-        }
-
-        /* ============================================================
-     7. DEVICE / CRAFT SECTION
-     ============================================================ */
-        .craft {
-            display: grid;
-            grid-template-columns: 0.86fr 1.14fr;
-            gap: 70px;
-            align-items: center;
-        }
-
-        @media (max-width: 980px) {
-            .craft {
-                grid-template-columns: 1fr;
-            }
-
-            .craft .phone-col {
-                order: -1;
-                margin-bottom: 20px;
-            }
-        }
-
-        .phone-col {
-            display: flex;
-            justify-content: center;
-        }
-
-        .craft-copy .feature-list {
-            margin-top: 34px;
-            display: flex;
-            flex-direction: column;
-            gap: 26px;
-        }
-
-        .fl-item {
-            display: flex;
-            gap: 18px;
-        }
-
-        .fl-item .n {
-            font-family: var(--mono);
-            font-size: 12px;
-            color: var(--brass-deep);
-            padding-top: 4px;
-            flex: none;
-            width: 26px;
-        }
-
-        .fl-item h4 {
-            font-family: var(--body);
-            font-weight: 600;
-            font-size: 16px;
-        }
-
-        .fl-item p {
-            margin-top: 6px;
-            font-size: 14.5px;
-            color: var(--ink-soft);
-            line-height: 1.6;
-            max-width: 440px;
         }
 
         /* ============================================================
@@ -1622,10 +1151,6 @@
                 border-radius: 22px;
             }
 
-            #download .eyebrow::before {
-                display: none;
-            }
-
             #download .btn-pill {
                 width: 100%;
                 justify-content: center;
@@ -1736,7 +1261,7 @@
         }
 
         /* ============================================================
-     8. SCREENS — full-detail real app screenshot showcase
+     8. SCREENS. full-detail real app screenshot showcase
      ============================================================ */
         .screens-grid {
             display: grid;
@@ -1859,6 +1384,42 @@
             .hero h1 { line-height: 1.03; }
             .cta-final { padding-block: 46px; }
         }
+
+        .product-story { padding-block: clamp(48px, 8vw, 104px); }
+        .story-heading { margin-bottom: 32px; }
+        .story-heading h2, .tools-layout h2 { font: 500 clamp(2rem, 4vw, 4rem)/1.08 var(--display); }
+        .story-heading p, .tools-intro { color: var(--ink-soft); margin: 12px 0 0; max-width: 32rem; }
+        .story-layout { display: grid; grid-template-columns: 1.15fr 1fr; gap: clamp(20px, 5vw, 64px); align-items: center; }
+        .story-stage { position: relative; isolation: isolate; display: grid; place-items: center; min-height: 510px; padding: 24px; border-radius: 24px; background: #111e2c; overflow: hidden; perspective: 1050px; }
+        .story-stage { touch-action: pan-y; }
+        .story-orbit { position: absolute; z-index: -1; width: 82%; height: 45%; bottom: 12%; border: 1px solid #d9b47455; border-radius: 50%; transform: rotate(-22deg) rotateX(53deg); }
+        .story-orbit::after { content: ""; position: absolute; inset: 10%; border: 1px solid #d9b47438; border-radius: inherit; }
+        .story-phone { position: relative; width: clamp(180px, 51%, 244px); margin: 0; padding: 7px; border-radius: 26px; background: #232a30; box-shadow: 9px 8px 0 #080e14, 23px 25px 38px #0008; transform: translateY(var(--drift,0px)) rotateX(var(--tilt,9deg)) rotateY(var(--turn,-16deg)) rotateZ(-5deg); transition: transform 360ms ease; }
+        .story-display { position: relative; aspect-ratio: 780 / 1688; overflow: hidden; border-radius: 19px; background: #f5f0e7; }
+        .story-screen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: translateX(12%) scale(1.04); transition: opacity 300ms ease, transform 420ms ease; }
+        .story-screen.is-current { opacity: 1; transform: none; }
+        .story-steps { display: grid; gap: 8px; }
+        .story-step { text-align: left; background: transparent; color: var(--ink); border: 1px solid transparent; border-bottom-color: var(--hairline-2); border-radius: 12px; padding: 16px; width: 100%; font: inherit; cursor: pointer; }
+        .story-step[aria-pressed="true"] { border-color: var(--hairline-2); background: #fcfaf4; }
+        .story-step-title { display: block; font-weight: 600; }
+        .story-step-copy { display: block; color: var(--ink-soft); font-size: .93rem; line-height: 1.5; margin-top: 4px; }
+        .product-tools { padding-block: clamp(32px, 6vw, 76px); }
+        .tools-layout { display: grid; grid-template-columns: 1fr 1.25fr; gap: 36px; }
+        .tools-layout dl { margin: 0; }
+        .tools-layout dl div { border-top: 1px solid var(--hairline-2); padding: 14px 0; }
+        .tools-layout dt { font-weight: 600; }
+        .tools-layout dd { color: var(--ink-soft); margin: 4px 0 0; }
+        @media (max-width: 760px) {
+            .story-layout, .tools-layout { grid-template-columns: 1fr; gap: 16px; }
+            .story-stage { min-height: 380px; padding: 16px; }
+            .story-phone { width: clamp(144px, 48%, 174px); }
+            .story-steps { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+            .story-step { padding: 12px; }
+            .story-step-copy { font-size: .82rem; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .story-phone, .story-screen { transform: none; transition: none; }
+        }
     </style>
 </head>
 
@@ -1883,7 +1444,6 @@
             <a href="#day">A day inside</a>
             <a href="#features">Tools</a>
             <a href="#screens">Screens</a>
-            <a href="#craft">The app</a>
             <a href="https://play.google.com/store/apps/details?id=com.minutics.app&amp;hl=en">Download</a>
         </nav>
         <div class="nav-cta">
@@ -1948,7 +1508,7 @@
                 <div class="math reveal">
                     <div class="math-inner">
                         <p class="eyebrow">The maths of a goal</p>
-                        <h2>Retirement isn't a date on a calendar. It's a number of minutes — either invested on
+                        <h2>Retirement isn't a date on a calendar. It's a number of minutes. either invested on
                             purpose, or spent on autopilot.</h2>
 
                         <div class="calc">
@@ -1967,14 +1527,14 @@
                                 </div>
                                 <p style="font-size:12.5px; color:var(--ink-faint); line-height:1.6; max-width:360px;">
                                     This is the same countdown Minutics builds when you set your retirement goal in the
-                                    app — a rough estimate, not a prophecy. Change the numbers and watch it move.
+                                    app. a rough estimate, not a prophecy. Change the numbers and watch it move.
                                 </p>
                             </div>
                             <div class="calc-result">
                                 <p class="label">Minutes left to build your retirement goal</p>
                                 <p class="figure" id="calcFigure">0</p>
                                 <p class="sub" id="calcSub">That's still enough working sessions to build the fund, the
-                                    fluency, or the finished thing you keep promising yourself — if every one of them
+                                    fluency, or the finished thing you keep promising yourself. if every one of them
                                     counts.</p>
                             </div>
                         </div>
@@ -1986,411 +1546,67 @@
         <!-- ============================================================
        A DAY INSIDE MINUTICS — timeline
        ============================================================ -->
-        <section id="day">
+        <section id="day" class="product-story" aria-labelledby="story-title">
             <div class="wrap">
-                <div class="section-head reveal">
-                    <p class="eyebrow">Walk‑through</p>
-                    <h2>A day inside Minutics</h2>
-                    <p class="lede">No dashboards to configure, no habits to overhaul overnight. Just a running log of
-                        where your minutes actually went — and a few gentle interruptions when it matters.</p>
+                <div class="story-heading">
+                    <h2 id="story-title">A day inside Minutics</h2>
+                    <p>Explore how you can focus, track your time, and review the day.</p>
                 </div>
-
-                <div class="timeline">
-                    <div class="rail" aria-hidden="true"></div>
-
-                    <div class="tl-row reveal">
-                        <div class="tl-dot"></div>
-                        <div class="tl-time">7:02 AM</div>
-                        <div class="tl-body">
-                            <h3>Focus Mode starts the day</h3>
-                            <p>One tap starts a Focus session with ambient piano running quietly in the background while
-                                the timer counts your first deep‑work block of the day.</p>
-                            <span class="tl-tag">Focus Mode</span>
-                        </div>
+                <div class="story-layout" id="productStory">
+                    <div class="story-stage">
+                        <div class="story-orbit" aria-hidden="true"></div>
+                        <figure class="story-phone">
+                            <div class="story-display">
+                                <img src="/shots/current-focus.jpg" width="780" height="1688" alt="Focus without interruptions" loading="lazy" class="story-screen is-current" aria-hidden="false">
+                                <img src="/shots/current-timer.jpg" width="780" height="1688" alt="Track the work you do" loading="lazy" class="story-screen" aria-hidden="true">
+                                <img src="/shots/current-activity.jpg" width="780" height="1688" alt="See where the day went" loading="lazy" class="story-screen" aria-hidden="true">
+                                <img src="/shots/current-journal.jpg" width="780" height="1688" alt="Look back in the Journal" loading="lazy" class="story-screen" aria-hidden="true">
+                            </div>
+                        </figure>
                     </div>
-
-                    <div class="tl-row reveal">
-                        <div class="tl-dot"></div>
-                        <div class="tl-time">9:41 AM</div>
-                        <div class="tl-body">
-                            <h3>An impulse buy meets Opportunity Cost</h3>
-                            <p>Before checking out, a quick glance at Opportunity Cost shows what that spend equals in
-                                hours of your working life — not a lecture, just the number.</p>
-                            <span class="tl-tag">Opportunity Cost</span>
-                        </div>
-                    </div>
-
-                    <div class="tl-row reveal">
-                        <div class="tl-dot"></div>
-                        <div class="tl-time">1:15 PM</div>
-                        <div class="tl-body">
-                            <h3>See how many reels you watched</h3>
-                            <p>Doom Scroll Stopper counts reels and shorts in supported Android apps when Accessibility is enabled.</p>
-                            <span class="tl-tag">Doom Scroll Stopper</span>
-                        </div>
-                    </div>
-
-                    <div class="tl-row reveal">
-                        <div class="tl-dot"></div>
-                        <div class="tl-time">6:20 PM</div>
-                        <div class="tl-body">
-                            <h3>Budget Tracker gets one line</h3>
-                            <p>Today's spends go into the Budget Tracker in seconds, kept on‑device — the same place the
-                                EMI and Compound Interest calculators live for the bigger decisions.</p>
-                            <span class="tl-tag">Budget &amp; Calculators</span>
-                        </div>
-                    </div>
-
-                    <div class="tl-row reveal">
-                        <div class="tl-dot"></div>
-                        <div class="tl-time">10:47 PM</div>
-                        <div class="tl-body">
-                            <h3>The streak holds, quietly</h3>
-                            <p>A last look at the day's activities, a Consistency Streak that ticks up by one, and a
-                                Telegram report already waiting in the morning if that's how you like your summaries.
-                            </p>
-                            <span class="tl-tag">Streaks &amp; Reports</span>
-                        </div>
+                    <div class="story-steps" aria-label="Choose an app screen">
+                        <button type="button" class="story-step" aria-pressed="true">
+                            <span class="story-step-title">Focus without interruptions</span>
+                            <span class="story-step-copy">Start a 25-minute session with optional piano music. On Android, enable Accessibility to block distracting apps.</span>
+                        </button>
+                        <button type="button" class="story-step" aria-pressed="false">
+                            <span class="story-step-title">Track the work you do</span>
+                            <span class="story-step-copy">Start an activity timer and see your tracked minutes at a glance.</span>
+                        </button>
+                        <button type="button" class="story-step" aria-pressed="false">
+                            <span class="story-step-title">See where the day went</span>
+                            <span class="story-step-copy">Review time tracked, your productivity score, and the activities you spent it on.</span>
+                        </button>
+                        <button type="button" class="story-step" aria-pressed="false">
+                            <span class="story-step-title">Look back in the Journal</span>
+                            <span class="story-step-copy">Open a day to review its time entries and see how the week is adding up.</span>
+                        </button>
                     </div>
                 </div>
             </div>
         </section>
 
-        <!-- ============================================================
-       COMPLICATIONS — feature grid
-       ============================================================ -->
-        <section id="features">
-            <div class="wrap">
-                <div class="section-head reveal">
-                    <p class="eyebrow">Everything on one dial</p>
-                    <h2>Tools for time, focus, and money.</h2>
-                    <p class="lede">On a fine watch, a "complication" is any function beyond telling the time. Minutics
-                        is built the same way — one clean timer at the center, and every other tool sitting quietly
-                        around it until you need it.</p>
+        <section id="features" class="product-tools" aria-labelledby="tools-title">
+            <div class="wrap tools-layout">
+                <div>
+                    <h2 id="tools-title">Tools for time and money</h2>
+                    <p class="tools-intro">Life Hub puts your routines, planning tools, and calculators in one searchable place.</p>
                 </div>
-
-                <p class="complications-note reveal">A preview of the tabs and features inside the app — tap around,
-                    nothing here needs a download to explore.</p>
-
-                <div class="complications-panel reveal">
-                    <div class="grid-complications" id="pillGrid">
-
-                        <div>
-                            <button type="button" class="pill is-on" data-glow="brass" aria-pressed="true">
-                                <span class="pill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                        stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                        <path
-                                            d="M6 2h12M6 22h12M6 2c0 5 4 6 6 8-2 2-6 3-6 8m12-16c0 5-4 6-6 8 2 2 6 3 6 8" />
-                                    </svg></span>
-                                <span class="pill-divider"></span>
-                                <span class="pill-text">
-                                    <h3>Life Countdown</h3>
-                                    <p>See months remaining</p>
-                                </span>
-                                <span class="pill-switch"><span class="lbl lbl-off">OFF</span><span
-                                        class="lbl lbl-on">ON</span><span class="knob"></span></span>
-                            </button>
-                            <p class="comp-desc">Set your date of birth once and see months lived, months remaining, and
-                                an honest retire‑date estimate.</p>
-                        </div>
-
-                        <div>
-                            <button type="button" class="pill is-on" data-glow="brass" aria-pressed="true">
-                                <span class="pill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                        stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                        <circle cx="12" cy="13" r="8" />
-                                        <path d="M12 9v4l2.5 2.5M9 2h6M12 2v2" />
-                                    </svg></span>
-                                <span class="pill-divider"></span>
-                                <span class="pill-text">
-                                    <h3>Activity Timer</h3>
-                                    <p>Track it live</p>
-                                </span>
-                                <span class="pill-switch"><span class="lbl lbl-off">OFF</span><span
-                                        class="lbl lbl-on">ON</span><span class="knob"></span></span>
-                            </button>
-                            <p class="comp-desc">Start a live timer or log a block after the fact, tag it with an emoji,
-                                and let the day build itself into a journal.</p>
-                        </div>
-
-                        <div>
-                            <button type="button" class="pill" data-glow="brass" aria-pressed="false">
-                                <span class="pill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                        stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                        <circle cx="12" cy="12" r="9" />
-                                        <path d="M12 7v5l3 2" />
-                                    </svg></span>
-                                <span class="pill-divider"></span>
-                                <span class="pill-text">
-                                    <h3>Time Value</h3>
-                                    <p>Price every minute</p>
-                                </span>
-                                <span class="pill-switch"><span class="lbl lbl-off">OFF</span><span
-                                        class="lbl lbl-on">ON</span><span class="knob"></span></span>
-                            </button>
-                            <p class="comp-desc">Enter your working hours and pay, and every future minute gets an
-                                honest price tag attached to it.</p>
-                        </div>
-
-                        <div>
-                            <button type="button" class="pill" data-glow="brass" aria-pressed="false">
-                                <span class="pill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                        stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M7 16l5-5 3 3 5-6M4 20h16" />
-                                    </svg></span>
-                                <span class="pill-divider"></span>
-                                <span class="pill-text">
-                                    <h3>Opportunity Cost</h3>
-                                    <p>Before you tap buy</p>
-                                </span>
-                                <span class="pill-switch"><span class="lbl lbl-off">OFF</span><span
-                                        class="lbl lbl-on">ON</span><span class="knob"></span></span>
-                            </button>
-                            <p class="comp-desc">See any purchase converted into hours of your time before you tap
-                                "buy," not after.</p>
-                        </div>
-
-                        <div>
-                            <button type="button" class="pill" data-glow="brass" aria-pressed="false">
-                                <span class="pill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                        stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="6" y="2" width="12" height="20" rx="3" />
-                                        <path d="M10 6h4M12 13v3m-1.5-1.5h3" />
-                                    </svg></span>
-                                <span class="pill-divider"></span>
-                                <span class="pill-text">
-                                    <h3>Doom Scroll Stopper</h3>
-                                    <p>Reel and short counts</p>
-                                </span>
-                                <span class="pill-switch"><span class="lbl lbl-off">OFF</span><span
-                                        class="lbl lbl-on">ON</span><span class="knob"></span></span>
-                            </button>
-                            <p class="comp-desc">Review per-app reel counts and see a live counter over supported apps with Android Accessibility enabled.</p>
-                        </div>
-
-                        <div>
-                            <button type="button" class="pill" data-glow="brass" aria-pressed="false">
-                                <span class="pill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                        stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M3 7h18v12H3z" />
-                                        <path d="M3 10h18M7 14h4" />
-                                    </svg></span>
-                                <span class="pill-divider"></span>
-                                <span class="pill-text">
-                                    <h3>Budget Tracker</h3>
-                                    <p>On‑device only</p>
-                                </span>
-                                <span class="pill-switch"><span class="lbl lbl-off">OFF</span><span
-                                        class="lbl lbl-on">ON</span><span class="knob"></span></span>
-                            </button>
-                            <p class="comp-desc">Log day‑to‑day spending in one line, kept on your device — nothing
-                                synced to a server.</p>
-                        </div>
-
-                        <div>
-                            <button type="button" class="pill" data-glow="brass" aria-pressed="false">
-                                <span class="pill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                        stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="5" y="2" width="14" height="20" rx="2" />
-                                        <path d="M8 6h8M8 10h2m3 0h2m-7 4h2m3 0h2m-7 4h2m3 0h2" />
-                                    </svg></span>
-                                <span class="pill-divider"></span>
-                                <span class="pill-text">
-                                    <h3>EMI Calculator</h3>
-                                    <p>Model a loan</p>
-                                </span>
-                                <span class="pill-switch"><span class="lbl lbl-off">OFF</span><span
-                                        class="lbl lbl-on">ON</span><span class="knob"></span></span>
-                            </button>
-                            <p class="comp-desc">Model a loan's monthly bite before you sign anything, right alongside
-                                your other numbers.</p>
-                        </div>
-
-                        <div>
-                            <button type="button" class="pill" data-glow="brass" aria-pressed="false">
-                                <span class="pill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                        stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M3 17l6-6 4 4 8-9M15 6h6v6" />
-                                    </svg></span>
-                                <span class="pill-divider"></span>
-                                <span class="pill-text">
-                                    <h3>Compound Interest</h3>
-                                    <p>Small, regular, real</p>
-                                </span>
-                                <span class="pill-switch"><span class="lbl lbl-off">OFF</span><span
-                                        class="lbl lbl-on">ON</span><span class="knob"></span></span>
-                            </button>
-                            <p class="comp-desc">Watch how small, regular amounts turn into real numbers, the same way
-                                your minutes do.</p>
-                        </div>
-
-                        <div>
-                            <button type="button" class="pill is-on" data-glow="brass" aria-pressed="true">
-                                <span class="pill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                        stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M12 3c-4 4-6 7-6 10a6 6 0 0012 0c0-3-2-6-6-10z" />
-                                    </svg></span>
-                                <span class="pill-divider"></span>
-                                <span class="pill-text">
-                                    <h3>Focus Mode</h3>
-                                    <p>Block distractions</p>
-                                </span>
-                                <span class="pill-switch"><span class="lbl lbl-off">OFF</span><span
-                                        class="lbl lbl-on">ON</span><span class="knob"></span></span>
-                            </button>
-                            <p class="comp-desc">An ambient piano track and a single running timer, built for the one
-                                task in front of you.</p>
-                        </div>
-
-                        <div>
-                            <button type="button" class="pill" data-glow="brass" aria-pressed="false">
-                                <span class="pill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                        stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M9 18l3-13 3 13M6 18h12M12 5V2" />
-                                    </svg></span>
-                                <span class="pill-divider"></span>
-                                <span class="pill-text">
-                                    <h3>Consistency Streak</h3>
-                                    <p>Show up daily</p>
-                                </span>
-                                <span class="pill-switch"><span class="lbl lbl-off">OFF</span><span
-                                        class="lbl lbl-on">ON</span><span class="knob"></span></span>
-                            </button>
-                            <p class="comp-desc">A quiet counter that only cares whether you showed up today — not how
-                                perfectly.</p>
-                        </div>
-
-                        <div>
-                            <button type="button" class="pill" data-glow="brass" aria-pressed="false">
-                                <span class="pill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                        stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                        <circle cx="12" cy="8" r="5" />
-                                        <path d="M8.5 12.5L7 22l5-3 5 3-1.5-9.5" />
-                                    </svg></span>
-                                <span class="pill-divider"></span>
-                                <span class="pill-text">
-                                    <h3>Achievements</h3>
-                                    <p>Real logged time</p>
-                                </span>
-                                <span class="pill-switch"><span class="lbl lbl-off">OFF</span><span
-                                        class="lbl lbl-on">ON</span><span class="knob"></span></span>
-                            </button>
-                            <p class="comp-desc">Milestones that mark real logged time, not vanity badges for opening
-                                the app.</p>
-                        </div>
-
-                        <div>
-                            <button type="button" class="pill" data-glow="brass" aria-pressed="false">
-                                <span class="pill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                        stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M22 3L2 11l7 3m13-11l-6 18-7-8m13-10L9 14" />
-                                    </svg></span>
-                                <span class="pill-divider"></span>
-                                <span class="pill-text">
-                                    <h3>Telegram Reports</h3>
-                                    <p>Daily, at your time</p>
-                                </span>
-                                <span class="pill-switch"><span class="lbl lbl-off">OFF</span><span
-                                        class="lbl lbl-on">ON</span><span class="knob"></span></span>
-                            </button>
-                            <p class="comp-desc">An optional daily summary sent straight to a bot of your own, at a time
-                                you choose.</p>
-                        </div>
-
-                    </div>
-                </div>
+                <dl>
+                    <div><dt>Doom Scroll Stopper</dt><dd>See reel and short counts in supported apps when Android Accessibility is enabled.</dd></div>
+                    <div><dt>Time Value and Opportunity Cost</dt><dd>See what a purchase costs in hours of work.</dd></div>
+                    <div><dt>Budget and money tools</dt><dd>Track spending, estimate loan payments, and compare compound growth.</dd></div>
+                    <div><dt>My Tasks and Routine Tracker</dt><dd>Prioritize tasks and check off daily routines.</dd></div>
+                </dl>
             </div>
         </section>
 
-        <!-- ============================================================
-       CRAFT
-       ============================================================ -->
-        <section id="craft">
-            <div class="wrap">
-                <div class="craft">
-                    <div class="craft-copy">
-                        <p class="eyebrow reveal">The dial, not the noise</p>
-                        <h2 class="reveal"
-                            style="margin-top:18px; font-size: clamp(28px,3.4vw,42px); line-height:1.15;">Built like an
-                            instrument, not a feed.</h2>
-                        <p class="reveal"
-                            style="margin-top:20px; font-size:16px; color:var(--ink-soft); line-height:1.7; max-width:460px;">
-                            No infinite scroll, no engagement loops, nothing designed to hold you longer than it needs
-                            to. Minutics is closer to a good watch than a social app — legible at a glance, quiet the
-                            rest of the time.</p>
-
-                        <div class="feature-list reveal">
-                            <div class="fl-item">
-                                <span class="n">01</span>
-                                <div>
-                                    <h4>One running timer, always visible</h4>
-                                    <p>A single strip on the timer page shows whatever's currently running, so you never
-                                        lose track mid‑task.</p>
-                                </div>
-                            </div>
-                            <div class="fl-item">
-                                <span class="n">02</span>
-                                <div>
-                                    <h4>Widgets that don't need the app open</h4>
-                                    <p>Start, stop, or add an activity straight from the home screen widget.</p>
-                                </div>
-                            </div>
-                            <div class="fl-item">
-                                <span class="n">03</span>
-                                <div>
-                                    <h4>Your numbers stay on your device</h4>
-                                    <p>Budget, EMI and compound‑interest figures are calculated locally — never sent to
-                                        a server.</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="phone-col reveal">
-                        <div class="stack">
-                            <div class="stack-card sc-back sc-left">
-                                <div class="sc-frame">
-                                    <div class="phone-shot-wrap">
-                                        <img class="phone-shot"
-                                            src="shots/current-lifehub.jpg"
-                                            alt="Minutics Life Hub screen" loading="lazy" />
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="stack-card sc-back sc-right">
-                                <div class="sc-frame">
-                                    <div class="phone-shot-wrap">
-                                        <img class="phone-shot"
-                                            src="shots/current-activity.jpg"
-                                            alt="Minutics activity screen" loading="lazy" />
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="stack-card sc-front">
-                                <div class="sc-frame">
-                                    <div class="phone-shot-wrap">
-                                        <img class="phone-shot"
-                                            src="shots/current-timer.jpg"
-                                            alt="Minutics home screen with a live retirement countdown"
-                                            loading="lazy" />
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- ============================================================
-       SCREENS — full-detail showcase of real app pages
-       ============================================================ -->
         <section id="screens">
             <div class="wrap">
                 <div class="section-head reveal">
                     <p class="eyebrow">Real screens, real pages</p>
                     <h2>Inside the Android app.</h2>
-                    <p class="lede">These aren't concepts — each shot below is the actual Android app, captured running
+                    <p class="lede">These aren't concepts. each shot below is the actual Android app, captured running
                         with a real week of data. Six pages, no cropping, no filters.</p>
                 </div>
 
@@ -2405,8 +1621,8 @@
                             </div>
                         </div>
                         <h3>Timer</h3>
-                        <p class="screen-copy">The home screen. A live countdown to retirement — years, months, days,
-                            hours, minutes and seconds — with today's minutes broken down activity by activity
+                        <p class="screen-copy">The home screen. A live countdown to retirement. years, months, days,
+                            hours, minutes and seconds. with today's minutes broken down activity by activity
                             underneath.</p>
                         <ul>
                             <li>Running-timer strip pinned at the top with a one-tap Stop</li>
@@ -2425,12 +1641,12 @@
                             </div>
                         </div>
                         <h3>Activity</h3>
-                        <p class="screen-copy">Where your activities live — start, stop and manage them all from one
+                        <p class="screen-copy">Where your activities live. start, stop and manage them all from one
                             page.</p>
                         <ul>
                             <li>Tap ▶ on any card to start tracking instantly</li>
                             <li>The running activity shows a live elapsed timer</li>
-                            <li>Edit or delete any activity in place — or add a new one with an emoji</li>
+                            <li>Edit or delete any activity in place. or add a new one with an emoji</li>
                             <li>Stat cards for time tracked, blocks today and focus score</li>
                         </ul>
                     </article>
@@ -2445,7 +1661,7 @@
                         </div>
                         <h3>Life Hub</h3>
                         <p class="screen-copy">Find your tools in one place. Search, filter by Time, Finance or
-                            Productivity, and open anything — calculators, trackers, gram, tasks — in one tap.</p>
+                            Productivity, and open anything. calculators, trackers, gram, tasks. in one tap.</p>
                         <ul>
                             <li>Featured Time Value Calculator at the top</li>
                             <li>EMI, Compound Interest and other finance tools</li>
@@ -2499,7 +1715,7 @@
                         </div>
                         <h3>Settings</h3>
                         <p class="screen-copy">Manage your Minutics account and preferences. Display currency, goal type, data backup and
-                            notifications — every setting in one plain list, with your data staying on the device.</p>
+                            notifications. every setting in one plain list, with your data staying on the device.</p>
                         <ul>
                             <li>Goal type: Retirement, Age Goal, FIRE or Milestone</li>
                             <li>Display currency switch (INR and more)</li>
@@ -2519,7 +1735,7 @@
             <div class="wrap">
                 <blockquote class="reveal">"You don't find time for the things that matter. You <em>notice</em> the
                     minutes you already have, and point them somewhere on purpose."</blockquote>
-                <cite class="reveal">— the idea behind Minutics</cite>
+                <cite class="reveal">. the idea behind Minutics</cite>
             </div>
         </section>
 
@@ -2578,7 +1794,6 @@
                         <a href="#features">Tools</a>
                         <a href="#screens">Screens</a>
                         <a href="#day">A day inside</a>
-                        <a href="#craft">Craft</a>
                     </div>
                     <div class="foot-col">
                         <h5>Company</h5>
@@ -2598,6 +1813,65 @@
     <!-- ============================================================
        SOCIAL / "COMING SOON" MODAL
        ============================================================ -->
+    <script>
+        (() => {
+            const story = document.getElementById('productStory');
+            const stage = story.querySelector('.story-stage');
+            const scenes = [...story.querySelectorAll('.story-screen')];
+            const steps = [...story.querySelectorAll('.story-step')];
+            const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+            const mouse = matchMedia('(hover: hover) and (pointer: fine)');
+            let current = 0;
+            function select(index) {
+                current = index;
+                steps.forEach((step, i) => step.setAttribute('aria-pressed', String(i === index)));
+                scenes.forEach((scene, i) => {
+                    scene.classList.toggle('is-current', i === index);
+                    scene.setAttribute('aria-hidden', String(i !== index));
+                });
+                stage.style.setProperty('--turn', [-16, 12, -9, 15][index] + 'deg');
+            }
+            steps.forEach((step, i) => step.addEventListener('click', () => select(i)));
+            let frame;
+            function drift() {
+                if (frame || reduce.matches) return;
+                frame = requestAnimationFrame(() => {
+                    frame = null;
+                    const bounds = stage.getBoundingClientRect();
+                    if (bounds.bottom < 0 || bounds.top > innerHeight) return;
+                    const progress = (innerHeight / 2 - (bounds.top + bounds.height / 2)) / innerHeight;
+                    stage.style.setProperty('--drift', Math.max(-18, Math.min(18, progress * 38)) + 'px');
+                });
+            }
+            addEventListener('scroll', drift, { passive: true });
+            stage.addEventListener('pointermove', event => {
+                if (!mouse.matches || reduce.matches || event.pointerType !== 'mouse') return;
+                const box = stage.getBoundingClientRect();
+                stage.style.setProperty('--tilt', (15 - (event.clientY - box.top) / box.height * 22) + 'deg');
+                stage.style.setProperty('--turn', (-22 + (event.clientX - box.left) / box.width * 42) + 'deg');
+            });
+            stage.addEventListener('pointerleave', () => {
+                stage.style.removeProperty('--tilt');
+                select(current);
+            });
+            let touchStart;
+            stage.addEventListener('touchstart', event => {
+                if (event.touches.length === 1) touchStart = event.touches[0];
+            }, { passive: true });
+            stage.addEventListener('touchend', event => {
+                const start = touchStart;
+                touchStart = null;
+                if (!start || event.touches.length) return;
+                const finish = event.changedTouches[0];
+                const x = finish.clientX - start.clientX;
+                const y = finish.clientY - start.clientY;
+                if (Math.abs(x) < 40 || Math.abs(x) <= Math.abs(y)) return;
+                select((current + (x < 0 ? 1 : -1) + steps.length) % steps.length);
+            }, { passive: true });
+            stage.addEventListener('touchcancel', () => { touchStart = null; });
+            drift();
+        })();
+    </script>
     <script type="importmap">
 {
   "imports": {
@@ -2631,14 +1905,6 @@
         }, { passive: true });
 
         document.getElementById('year').textContent = new Date().getFullYear();
-
-        /* ---------- feature pill toggles (glass switches) ---------- */
-        document.querySelectorAll('#pillGrid .pill').forEach(pill => {
-            pill.addEventListener('click', () => {
-                const on = pill.classList.toggle('is-on');
-                pill.setAttribute('aria-pressed', String(on));
-            });
-        });
 
         /* ---------- (B) live "time spent on page" — the site's own timer ---------- */
         (function pageStopwatch() {
@@ -2676,9 +1942,9 @@
             const sub = document.getElementById('calcSub');
 
             const notes = [
-                "That's still enough working sessions to build the fund, the fluency, or the finished thing you keep promising yourself — if every one of them counts.",
+                "That's still enough working sessions to build the fund, the fluency, or the finished thing you keep promising yourself. if every one of them counts.",
                 "Roughly enough focused mornings to build a second skill from scratch before you get there.",
-                "That's more minutes than most people ever consciously account for — which is exactly the gap Minutics fills.",
+                "That's more minutes than most people ever consciously account for. which is exactly the gap Minutics fills.",
                 "Plenty of runway left to hit the goal, as long as it isn't spent by accident."
             ];
 
@@ -3028,14 +2294,14 @@
                 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453123); }
                 float noise(vec2 p){
                     vec2 i = floor(p), f = fract(p);
-                    /* quintic ease — no visible grid creases between cells */
+                    /* quintic ease. no visible grid creases between cells */
                     vec2 u = f*f*f*(f*(f*6.0-15.0)+10.0);
                     float a = hash(i), b = hash(i+vec2(1.0,0.0));
                     float c = hash(i+vec2(0.0,1.0)), d = hash(i+vec2(1.0,1.0));
                     return mix(mix(a,b,u.x), mix(c,d,u.x), u.y);
                 }
                 float fbm(vec2 p){
-                    /* 4 octaves, gain .5, rotated each pass — soft, cloud-like,
+                    /* 4 octaves, gain .5, rotated each pass. soft, cloud-like,
                        no axis-aligned grain */
                     float v = 0.0, amp = 0.5;
                     for(int i=0;i<4;i++){ v += amp*noise(p); p = mat2(1.6,1.2,-1.2,1.6)*p; amp *= 0.5; }
@@ -3109,7 +2375,7 @@
             });
 
             function resize() {
-                /* clouds are ultra-soft — half CSS resolution is visually
+                /* clouds are ultra-soft. half CSS resolution is visually
                    identical after upscale and cuts fill cost ~8x */
                 canvas.width = Math.max(1, Math.round(window.innerWidth * 0.5));
                 canvas.height = Math.max(1, Math.round(window.innerHeight * 0.5));
@@ -3223,7 +2489,7 @@
             if (window.gsap && window.ScrollTrigger) {
                 gsap.registerPlugin(ScrollTrigger);
 
-                // hero parallax — copy drifts up + glow drifts slower
+                // hero parallax. copy drifts up + glow drifts slower
                 const heroCopy = document.querySelector('.hero-copy');
                 const heroGlow = document.querySelector('.hero-glow');
                 if (heroCopy) {
@@ -3241,23 +2507,6 @@
                         scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true }
                     });
                 }
-
-                // hero-glow already covered above; craft section gets a soft parallax on its background wrap
-                const craftWrap = document.querySelector('#craft .wrap');
-                if (craftWrap) {
-                    gsap.fromTo(craftWrap, { y: 30 }, {
-                        y: 0, ease: 'none',
-                        scrollTrigger: { trigger: '#craft', start: 'top 90%', end: 'top 30%', scrub: true }
-                    });
-                }
-
-                // complication pills — pop in with slight scale stagger
-                gsap.utils.toArray('.pill').forEach((pill, i) => {
-                    gsap.fromTo(pill, { scale: 0.92, opacity: 0.001 }, {
-                        scale: 1, opacity: 1, duration: 0.6, ease: 'back.out(1.6)', delay: (i % 6) * 0.04,
-                        scrollTrigger: { trigger: pill, start: 'top 92%' }
-                    });
-                });
 
                 ScrollTrigger.refresh();
             }
