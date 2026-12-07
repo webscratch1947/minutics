@@ -981,27 +981,19 @@
         .feature-card h3 { color: inherit; font-size: clamp(1.5rem, 2.4vw, 2.4rem); }
         .feature-card p { margin-top: 8px; line-height: 1.6; }
         .feature-art {
-            height: 155px;
-            display: flex;
-            flex-direction: column;
-            align-items: flex-start;
-            justify-content: center;
-            gap: 6px;
-            margin-bottom: 15px;
-            transform-origin: 20% 50%;
+            aspect-ratio: 1.55;
+            margin-bottom: 22px;
+            border-radius: 15px;
+            background: url("/shots/more-tools.png") 0 50% / 300% auto no-repeat;
         }
-        .feature-art span { font: 500 clamp(3.8rem, 7vw, 7rem)/.85 var(--display); }
-        .feature-art small { font-family: var(--mono); letter-spacing: .09em; }
-        .feature-art i { width: 62%; height: 15px; border-radius: 12px; background: #789d88; }
-        .feature-art i:nth-child(2) { width: 43%; background: #a5bfb0; }
-        .feature-art i:nth-child(3) { width: 53%; background: #94b09b; }
+        .feature-notes .feature-art { background-position-x: 50%; }
+        .feature-loan .feature-art { background-position-x: 100%; }
         @media (prefers-reduced-motion: no-preference) {
             .feature-art { transition: transform .45s var(--ease); }
             .feature-card:hover .feature-art { transform: perspective(500px) rotateY(16deg) translateX(8px); }
         }
         @media (max-width: 720px) {
             .feature-grid { grid-template-columns: 1fr; }
-            .feature-art { height: 104px; }
         }
         #download { padding: clamp(45px, 7vw, 110px) 0 0; }
         .cta-final {
@@ -1215,6 +1207,7 @@
             <div class="wrap backup-layout">
                 <div>
                     <h2 id="backup-title">Take your data with you</h2>
+                    <p><strong>Paid plan required to download and restore backups.</strong></p>
                     <p>Switching phones or reinstalling Minutics? Open <strong>Settings, then Data</strong> and tap <strong>Download</strong> to save a backup file somewhere you can access later.</p>
                     <p>When you're ready to restore it, open the same section and tap <strong>Load</strong> to select your backup.</p>
                 </div>
@@ -1228,17 +1221,17 @@
                 <h2 id="guide-title">A closer look at the tools</h2>
                 <div class="feature-grid">
                     <article class="feature-card feature-scroll">
-                        <div class="feature-art" aria-hidden="true"><span>12</span><small>SHORTS WATCHED</small></div>
+                        <div class="feature-art" aria-hidden="true"></div>
                         <h3>Doom Scroll Stopper</h3>
                         <p>See how many reels and shorts you've watched in supported apps when Android Accessibility is enabled.</p>
                     </article>
                     <article class="feature-card feature-notes">
-                        <div class="feature-art" aria-hidden="true"><i></i><i></i><i></i></div>
+                        <div class="feature-art" aria-hidden="true"></div>
                         <h3>Knowledge Gram</h3>
                         <p>Keep a record of what you learn each day.</p>
                     </article>
                     <article class="feature-card feature-loan">
-                        <div class="feature-art" aria-hidden="true"><span>₹</span><small>MONTHLY PAYMENT</small></div>
+                        <div class="feature-art" aria-hidden="true"></div>
                         <h3>EMI Calculator</h3>
                         <p>Estimate a monthly loan payment from the amount, interest rate, and term.</p>
                     </article>
