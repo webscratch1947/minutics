@@ -39,7 +39,7 @@
             --body: 'Inter', ui-sans-serif, system-ui, sans-serif;
             --mono: 'JetBrains Mono', ui-monospace, Menlo, monospace;
 
-            --container: 1180px;
+            --container: 1440px;
             --edge: clamp(24px, 5vw, 72px);
 
             --ease: cubic-bezier(.16, .84, .32, 1);
@@ -925,6 +925,51 @@
             .hub-layout { grid-template-columns: 1fr; }
             .hub-tools { margin-top: 20px; }
         }
+
+        .backup-section, .android-guide { padding: clamp(55px, 9vw, 148px) 0; }
+        .backup-section { background: #dce8e0; }
+        .android-guide { scroll-margin-top: 72px; background: var(--paper); }
+        .backup-layout, .guide-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            gap: clamp(26px, 7vw, 112px);
+            align-items: center;
+        }
+        .backup-section h2, .android-guide h2 {
+            font-size: clamp(2.4rem, 5vw, 5rem);
+            line-height: 1.04;
+        }
+        .backup-section p, .guide-answers p {
+            max-width: 36rem;
+            margin-top: 16px;
+            line-height: 1.65;
+            color: var(--ink-soft);
+        }
+        .backup-preview {
+            width: min(100%, 530px);
+            aspect-ratio: 2;
+            margin: 0 auto;
+            overflow: hidden;
+            border-radius: 20px;
+            border: 1px solid #98afa3;
+            box-shadow: 0 20px 42px #29453724;
+        }
+        .backup-preview img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center 62%;
+            display: block;
+        }
+        .guide-layout { align-items: start; }
+        .android-guide .btn { margin-top: 22px; }
+        .guide-answers details { border-top: 1px solid var(--hairline-2); padding: 17px 0; }
+        .guide-answers details:last-child { border-bottom: 1px solid var(--hairline-2); }
+        .guide-answers summary { font-weight: 650; cursor: pointer; }
+        .guide-answers p { margin-top: 10px; }
+        @media (max-width: 720px) {
+            .backup-layout, .guide-layout { grid-template-columns: 1fr; }
+        }
     </style>
 </head>
 
@@ -948,6 +993,7 @@
         <nav class="links" aria-label="Primary">
             <a href="#day">A day inside</a>
             <a href="#life-hub">Life Hub</a>
+            <a href="#android-guide">Android guide</a>
             <a href="https://play.google.com/store/apps/details?id=com.minutics.app&amp;hl=en">Download</a>
         </nav>
         <div class="nav-cta">
@@ -1036,6 +1082,40 @@
                 <figure class="hub-preview">
                     <img src="/shots/current-lifehub.jpg" alt="Minutics Life Hub showing its search, filters, and tools" width="780" height="1688" loading="lazy">
                 </figure>
+            </div>
+        </section>
+        <section class="backup-section" aria-labelledby="backup-title">
+            <div class="wrap backup-layout">
+                <div>
+                    <h2 id="backup-title">Take your data with you</h2>
+                    <p>Switching phones or reinstalling Minutics? Open <strong>Settings, then Data</strong> and tap <strong>Download</strong> to save a backup file somewhere you can access later.</p>
+                    <p>When you're ready to restore it, open the same section and tap <strong>Load</strong> to select your backup.</p>
+                </div>
+                <figure class="backup-preview">
+                    <img src="/shots/current-settings.jpg" alt="The Download Data and Load Data controls in Minutics Settings" width="780" height="1688" loading="lazy">
+                </figure>
+            </div>
+        </section>
+        <section id="android-guide" class="android-guide" aria-labelledby="guide-title">
+            <div class="wrap guide-layout">
+                <div>
+                    <h2 id="guide-title">Using Minutics on Android</h2>
+                    <a class="btn btn-primary" href="https://play.google.com/store/apps/details?id=com.minutics.app&amp;hl=en">Get it on Google Play</a>
+                </div>
+                <div class="guide-answers">
+                    <details>
+                        <summary>How do I see what I've learned over time?</summary>
+                        <p>Open Knowledge Gram in the Life Hub to log what you learn each day.</p>
+                    </details>
+                    <details>
+                        <summary>How do I count reels and shorts?</summary>
+                        <p>Open Doom Scroll Stopper in the Life Hub. Enable Android Accessibility for Minutics to count reels and shorts in supported apps.</p>
+                    </details>
+                    <details>
+                        <summary>Can I estimate a loan payment?</summary>
+                        <p>Open EMI Calculator in the Life Hub to estimate the monthly payment from the loan amount, interest rate, and term.</p>
+                    </details>
+                </div>
             </div>
         </section>
     </main>
