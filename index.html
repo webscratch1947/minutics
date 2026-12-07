@@ -806,6 +806,7 @@
         }
         .cinema-pin { padding: 50px 0; }
         .cinema-stage, .cinema-controls { display: none; }
+        .cinema h2, .cinema h3 { color: inherit; }
         .cinema h2 { margin: 0 0 20px; font: 500 clamp(2rem, 4.6vw, 4.5rem)/1.02 var(--display); }
         .cinema h3 { margin: 0 0 6px; font: 500 clamp(1.3rem, 2.4vw, 2.2rem)/1.12 var(--display); }
         .cinema p { margin: 0; color: #d8ddd9; }
@@ -887,6 +888,43 @@
             .cinema h2 { margin-bottom: 10px; }
             .is-animated article { min-height: 5rem; margin-bottom: 10px; }
         }
+
+        .hub-showcase {
+            scroll-margin-top: 70px;
+            padding: clamp(54px, 8vw, 125px) 0;
+            background: var(--paper);
+        }
+        .hub-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+            align-items: center;
+            gap: clamp(28px, 6vw, 96px);
+        }
+        .hub-showcase h2 { font-size: clamp(2.4rem, 5vw, 5.2rem); line-height: 1.04; }
+        .hub-tools { max-width: 33rem; margin: 28px 0 0; }
+        .hub-tools div { border-top: 1px solid var(--hairline-2); padding: 17px 0; }
+        .hub-tools dt { font-weight: 650; font-size: 1.2rem; }
+        .hub-tools dd { margin: 5px 0 0; color: var(--ink-soft); line-height: 1.55; }
+        .hub-preview {
+            display: grid;
+            place-items: center;
+            margin: 0;
+            padding: clamp(20px, 4vw, 54px);
+            border-radius: 28px;
+            background: radial-gradient(ellipse at 35% 24%, #304652, #101923 75%);
+        }
+        .hub-preview img {
+            display: block;
+            width: min(100%, 255px);
+            height: auto;
+            border: 5px solid #141d23;
+            border-radius: 23px;
+            box-shadow: 0 20px 40px #050a1180;
+        }
+        @media (max-width: 720px) {
+            .hub-layout { grid-template-columns: 1fr; }
+            .hub-tools { margin-top: 20px; }
+        }
     </style>
 </head>
 
@@ -909,6 +947,7 @@
         </a>
         <nav class="links" aria-label="Primary">
             <a href="#day">A day inside</a>
+            <a href="#life-hub">Life Hub</a>
             <a href="https://play.google.com/store/apps/details?id=com.minutics.app&amp;hl=en">Download</a>
         </nav>
         <div class="nav-cta">
@@ -933,12 +972,7 @@
                     <h1>See where<br>your time goes.</h1>
                     <p class="lede">Track activities, review your day, and block distracting apps during a focus session.</p>
                     <div class="hero-actions">
-                        <a href="https://play.google.com/store/apps/details?id=com.minutics.app&amp;hl=en" class="btn-pill">
-                            <span class="pill-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                    stroke-width="2" stroke-linecap="round">
-                                    <path d="M5 12h14M13 5l7 7-7 7" />
-                                </svg></span>
-                            <span class="lab">Get it on Google Play</span>
+                        <a href="https://play.google.com/store/apps/details?id=com.minutics.app&amp;hl=en" class="btn btn-primary">Get it on Google Play
                         </a>
                         <a href="#day" class="btn btn-ghost">See how it works</a>
                     </div>
@@ -970,13 +1004,13 @@
                 <div class="wrap cinema-layout">
                     <div class="cinema-stage" aria-hidden="true">
                         <div class="cinema-platform"></div>
-                        <figure><img src="/shots/current-timer.jpg" alt="" width="780" height="1688" loading="lazy"></figure>
+                        <figure><img src="/shots/current-activity.jpg" alt="" width="780" height="1688" loading="lazy"></figure>
                         <figure><img src="/shots/current-focus.jpg" alt="" width="780" height="1688" loading="lazy"></figure>
                         <figure><img src="/shots/current-journal.jpg" alt="" width="780" height="1688" loading="lazy"></figure>
                     </div>
                     <div>
                         <h2 id="cinema-title">A day inside Minutics</h2>
-                        <article id="scene-0"><img src="/shots/current-timer.jpg" alt="Minutics Track screen" width="780" height="1688" loading="lazy"><div><h3>Track where your time goes</h3><p>Start a timer or log an activity after it ends.</p></div></article>
+                        <article id="scene-0"><img src="/shots/current-activity.jpg" alt="Minutics Activity tab with play buttons beside each activity" width="780" height="1688" loading="lazy"><div><h3>Track where your time goes</h3><p>Open the Activity tab and tap the play button beside an activity to start tracking it.</p></div></article>
                         <article id="scene-1"><img src="/shots/current-focus.jpg" alt="Minutics Focus screen" width="780" height="1688" loading="lazy"><div><h3>Give one task your attention</h3><p>Set a focus timer and block distracting apps during the session.</p></div></article>
                         <article id="scene-2"><img src="/shots/current-journal.jpg" alt="Minutics Review screen" width="780" height="1688" loading="lazy"><div><h3>Reflect in your Journal</h3><p>Write about what worked and what you want to do differently tomorrow.</p></div></article>
                         <div class="cinema-controls" role="group" aria-label="Walkthrough chapters">
@@ -989,6 +1023,21 @@
             </div>
         </section>
 
+        <section id="life-hub" class="hub-showcase" aria-labelledby="hub-title">
+            <div class="wrap hub-layout">
+                <div>
+                    <h2 id="hub-title">Explore the Life Hub</h2>
+                    <dl class="hub-tools">
+                        <div><dt>Routine Trackers</dt><dd>Build a daily timetable and check off each block as you go.</dd></div>
+                        <div><dt>Budget Tracker</dt><dd>Keep track of income, expenses, and your balance.</dd></div>
+                        <div><dt>Time Value Calculator</dt><dd>See what an hour of your time is worth based on your pay and working hours.</dd></div>
+                    </dl>
+                </div>
+                <figure class="hub-preview">
+                    <img src="/shots/current-lifehub.jpg" alt="Minutics Life Hub showing its search, filters, and tools" width="780" height="1688" loading="lazy">
+                </figure>
+            </div>
+        </section>
     </main>
 
     <!-- ============================================================
