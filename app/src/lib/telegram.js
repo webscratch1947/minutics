@@ -1,3 +1,4 @@
+import { isOffline } from "./connectivity.js";
 /**
  * telegram.js — Telegram daily report integration
  * 
@@ -235,6 +236,7 @@ export function saveTelegramSettings(settings) {
 
 /** Send a message via Telegram — Vercel proxy first, direct API fallback (was: Iy) */
 export async function sendTelegramReport(token, chatId, text) {
+  if (isOffline()) return { success: false, message: "No internet connection. Connect to send a Telegram message." };
   if (!token || !chatId) {
     return { success: false, message: "Add bot token and chat ID first" };
   }

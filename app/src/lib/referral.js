@@ -1,6 +1,8 @@
 /* Referral helpers: all state lives server-side (api/session.js modes).
    No localStorage source of truth here. */
 
+import { isOffline } from "./connectivity.js";
+
 export function apiOrigin() {
   if (typeof window !== "undefined" && /(android|iphone|ipad)/i.test(navigator.userAgent)) {
     return "https://app.minutics.com";
@@ -9,6 +11,7 @@ export function apiOrigin() {
 }
 
 async function call(mode, extra, getToken) {
+  if (isOffline()) throw new Error("No internet connection. Connect to use referrals.");
   const tok = typeof getToken === "function" ? await getToken() : null;
   if (!tok) throw new Error("Not signed in");
   const r = await fetch(apiOrigin() + "/api/session", {

@@ -1,3 +1,4 @@
+import { isOffline } from "../lib/connectivity.js";
 import { useState, useEffect, Fragment } from 'react';
 import { jsx, jsxs } from 'react/jsx-runtime';
 import { createPortal } from 'react-dom';
@@ -334,6 +335,7 @@ export function SettingsScreen() {
 
   /* ── plan re-render trigger ── */
   /* ---- referral (server-side) ---- */
+  var [refOffline, setRefOffline] = useState(isOffline);
   var _refState = useState({ code: "", count: 0, rewarded: 0 });
   var refInfo = _refState[0];
   var setRefInfo = _refState[1];
@@ -343,6 +345,9 @@ export function SettingsScreen() {
   useEffect(function () {
     var cancelled = false;
     function load() {
+      var offline = isOffline();
+      setRefOffline(offline);
+      if (offline) return;
       try {
         if (!window.LTAuth || !window.LTAuth.getToken) return;
         window.LTAuth.getToken().then(function (tok) {
@@ -354,7 +359,15 @@ export function SettingsScreen() {
       } catch (e) {}
     }
     load();
-    return function () { cancelled = true; };
+    window.addEventListener("online", load);
+    window.addEventListener("offline", load);
+    window.addEventListener("focus", load);
+    return function () {
+      cancelled = true;
+      window.removeEventListener("online", load);
+      window.removeEventListener("offline", load);
+      window.removeEventListener("focus", load);
+    };
   }, []);
 
   var _planTick = useState(0);
@@ -604,6 +617,7 @@ export function SettingsScreen() {
         return;
       }
     } catch (e) {}
+    if (isOffline()) { ltAlert("No internet connection. Connect to test remote push notifications."); return; }
     if (typeof Notification !== "undefined" && Notification.permission === "granted") {
       setNotifTestStatus(null);
       try {
@@ -680,6 +694,7 @@ export function SettingsScreen() {
       return;
     }
     var u = (window.LTAuth && window.LTAuth.currentUser && window.LTAuth.currentUser()) || null;
+    if (isOffline()) { ltAlert("No internet connection. Connect to delete your account."); return; }
     if (!u || !u.uid) { ltAlert("No account is signed in."); return; }
     if (!await ltConfirmDanger("Delete your account permanently?\n\n• Your account is deleted from Minutics — you can never log in with it again\n• ALL data for this account is erased from this device: activities, budget, tasks, profile AND your subscription plan\n\nThis cannot be undone.", "Delete account?", { yes: "Delete" })) return;
     if (!await ltConfirmDanger("Last confirmation: delete this account and everything in it?", "Last confirmation", { yes: "Delete" })) return;
@@ -704,11 +719,17 @@ export function SettingsScreen() {
   }
 
   function handleSaveTelegram() {
+    if (isOffline()) { ltAlert("No internet connection. Connect to set up Telegram reports."); return; }
     if (!isPro) { ltAlert("Telegram daily reports require an active paid plan."); return; }
     setTgSaving(true);
     setTgTestResult(null);
     setTgTestMsg("");
     var doSave = function () {
+      if (isOffline()) {
+        setTgSaving(false);
+        ltAlert("No internet connection. Connect to set up Telegram reports.");
+        return;
+      }
       saveTelegramSettings({
         telegramBotToken: tgToken,
         telegramChatId: tgChatId,
@@ -735,6 +756,7 @@ export function SettingsScreen() {
   }
 
   function handleTestTelegram() {
+    if (isOffline()) { ltAlert("No internet connection. Connect to send a Telegram message."); return; }
     if (!isPro) { setTgTestResult("error"); setTgTestMsg(""); setTgTestLoading(false); return; }
     setTgTestLoading(true);
     setTgTestResult(null);
@@ -906,15 +928,15 @@ export function SettingsScreen() {
                       jsx("div", {
                         className: "flex items-center justify-between gap-2 mt-1",
                         children: [
-                          jsx("p", { className: "text-xs text-muted-foreground truncate", children: "Referral code: " + (refInfo.code || "...") }),
+                          jsx("p", { className: "text-xs text-muted-foreground truncate", children: refOffline ? "Connect to the internet to view referrals." : "Referral code: " + (refInfo.code || "...") }),
                           jsx("button", {
-                            onClick: async function () { if(!refInfo.code)return; var ok=await copyReferralCode(refInfo.code); setRefShareMsg(ok?"Copied":"Copy failed"); setTimeout(function(){ setRefShareMsg(""); },3000); },
+                            onClick: async function () { if (isOffline()) { ltAlert("No internet connection. Connect to use referrals."); return; } if(!refInfo.code)return; var ok=await copyReferralCode(refInfo.code); setRefShareMsg(ok?"Copied":"Copy failed"); setTimeout(function(){ setRefShareMsg(""); },3000); },
                             className: "rounded-lg bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary active:bg-primary/20 transition shrink-0",
                             children: "Copy"
                           })
                         ]
                       }),
-                      jsx("p", { className: "text-xs text-muted-foreground mt-1", children: "Referrals done: " + String(refInfo.count || 0) }),
+                      jsx("p", { className: "text-xs text-muted-foreground mt-1", children: refOffline ? null : "Referrals done: " + String(refInfo.count || 0) }),
                       refShareMsg ? jsx("p", { className: "text-xs text-muted-foreground mt-1", children: refShareMsg }) : null
                     ]
                   })

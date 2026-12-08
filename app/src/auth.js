@@ -13,6 +13,7 @@
 
 import { initializeApp } from "firebase/app";
 import { ltAlert } from "./ui_dialog.js";
+import { isOffline } from "./lib/connectivity.js";
 import { CognitoUserPool, CognitoUser, AuthenticationDetails } from "amazon-cognito-identity-js";
 import { pushTelegramSchedule } from "./lib/telegram.js";
 
@@ -792,6 +793,7 @@ window.LTAuth = {
      confirms and the cleanup was sent; the caller wipes local data
      afterwards (Settings). */
   deleteAccount: function () {
+    if (isOffline()) return Promise.reject(new Error("No internet connection. Connect to delete your account."));
     var cu = _cogUser;
     if (!cu) return Promise.reject(new Error("Not signed in — log in again first."));
     var cuAccountUid = _cogCurrentUser && _cogCurrentUser.uid;
@@ -1239,7 +1241,20 @@ function hideBootSplash() {
   setTimeout(function () { if (b.parentNode) b.parentNode.removeChild(b); }, 450);
 }
 
+const ACCOUNT_OFFLINE_MESSAGE = "No internet connection. Connect to continue. After you create your account and sign in on this device, you can use Minutics offline.";
+
+function blockOfflineAccountAction(showMessage) {
+  if (!isOffline()) return false;
+  showMessage(ACCOUNT_OFFLINE_MESSAGE);
+  return true;
+}
+
+window.addEventListener("offline", function () {
+  if (document.getElementById("lt-auth-gate")) showGateNotice(ACCOUNT_OFFLINE_MESSAGE);
+});
+
 function renderGate(mode) {
+  if (mode !== "welcome" && blockOfflineAccountAction(showGateNotice)) return;
   /* An active Early Access Demo session resumes here (welcome is only
      ever requested by the signed-out paths); an expired one is wiped in
      full before the welcome screen is shown. */
@@ -1409,6 +1424,7 @@ function renderGate(mode) {
 
   form.addEventListener("submit", function (e) {
     e.preventDefault();
+    if (blockOfflineAccountAction(showError)) return;
     var email = document.getElementById("lt-auth-email").value.trim();
     var password = pwInput.value;
     hideError();
@@ -1816,10 +1832,10 @@ function renderSignupCodeGate(user, email, password, codeSent) {
 
   _gateSetLoadingFn = setLoading;
   note.textContent = "Enter the code for " + email + " or request a new one.";
-  back.addEventListener("click", function () { renderGate("login"); });
+  back.addEventListener("click", function () { renderGate(isOffline() ? "welcome" : "login"); });
   input.addEventListener("input", function () { input.value = input.value.replace(/\D/g, "").slice(0, 6); });
   function sendCode() {
-    if (busy || Date.now() < retryAfter) return;
+    if (busy || blockOfflineAccountAction(showError) || Date.now() < retryAfter) return;
     hideError();
     setLoading(true);
     label.textContent = "Verify email";
@@ -1835,7 +1851,7 @@ function renderSignupCodeGate(user, email, password, codeSent) {
   resend.addEventListener("click", sendCode);
   gate.querySelector("#lt-verify-form").addEventListener("submit", function (event) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || blockOfflineAccountAction(showError)) return;
     hideError();
     if (!/^\d{6}$/.test(input.value)) {
       showError("Enter the 6-digit code from your email.");
@@ -2008,12 +2024,13 @@ function renderForgotGate() {
       if (b && b.ok) { onOk(); return; }
       onErr((b && b.error) || "Network error — check your connection and try again.");
     }).catch(function () {
-      onErr("Network error — check your connection and try again.");
+      onErr(ACCOUNT_OFFLINE_MESSAGE);
     });
   }
 
   step1.addEventListener("submit", function (e) {
     e.preventDefault();
+    if (blockOfflineAccountAction(showError)) return;
     var email = emailInput.value.trim();
     hideError();
     if (!email) { showError("Enter your email first."); return; }
@@ -2030,6 +2047,7 @@ function renderForgotGate() {
   });
 
   resendBtn.addEventListener("click", function () {
+    if (blockOfflineAccountAction(showError)) return;
     if (resendBtn.disabled) return;
     var email = emailInput.value.trim();
     hideError();
@@ -2049,6 +2067,7 @@ function renderForgotGate() {
 
   step2.addEventListener("submit", function (e) {
     e.preventDefault();
+    if (blockOfflineAccountAction(showError)) return;
     var email = emailInput.value.trim();
     var code = codeInput.value.trim();
     var newPw = document.getElementById("lt-forgot-newpw").value;
@@ -2134,7 +2153,7 @@ function friendlyError(err) {
   if (code === "LimitExceededException" || code === "TooManyRequestsException" || code === "TooManyFailedAttemptsException") {
     return "Too many attempts — please wait a moment and try again.";
   }
-  if (code === "NetworkError" || /failed to fetch|network ?error|network request/i.test(msg)) return "Network error — check your connection.";
+  if (isOffline() || code === "NetworkError" || /failed to fetch|network ?error|network request/i.test(msg)) return ACCOUNT_OFFLINE_MESSAGE;
   return "Something went wrong. Please try again.";
 }
 
@@ -2266,18 +2285,7 @@ setTimeout(function () {
       else endDemoSession();
       return;
     }
-    var lastUid = localStorage.getItem("lt_last_uid");
-    if (lastUid) {
-      document.body.classList.add("lt-authed");
-      var g = document.getElementById("lt-auth-gate");
-      if (g) g.remove();
-      var s = document.getElementById("lt-startup-splash");
-      if (s && s.parentNode) s.parentNode.removeChild(s);
-      var rootEl = document.getElementById("root");
-      if (rootEl) rootEl.removeAttribute("style");
-    } else {
-      renderGate("welcome");
-    }
+    if (!resumeLocalAccount(_cogPool.getCurrentUser())) renderGate("welcome");
   } catch (e) {}
 }, 7000);
 
@@ -2480,15 +2488,50 @@ function notifySignedOut() { handleAuthUser(null); }
    token (valid 365 days), so a user who keeps their account stays signed
    in across launches for up to a whole year. No session / revoked
    refresh / unreadable storage is simply "not signed in" → the gate. */
+let offlineResumeTimer = null;
+
+function resumeLocalAccount(cachedUser) {
+  if (!window.AndroidBridge || !isOffline() || !cachedUser || _logoutInProgress) return false;
+  var uid = localStorage.getItem(ACTIVE_UID_KEY);
+  if (!uid || localStorage.getItem("lt_last_uid") !== uid) return false;
+  var username = cachedUser.getUsername();
+  var cachedToken = localStorage.getItem("CognitoIdentityServiceProvider." + COG_CLIENT_ID + "." + username + ".idToken");
+  var identity = cachedToken && _jwtPayload(cachedToken);
+  if (!identity || (identity.sub || username) !== uid) return false;
+  // Open this device's active profile without handing out an authenticated session or token.
+  _authStateChangedFired = true;
+  _cogUser = cachedUser;
+  document.body.classList.add("lt-authed");
+  setNativeAccount(uid);
+  hideBootSplash();
+  var gate = document.getElementById("lt-auth-gate");
+  if (gate) gate.remove();
+  var root = document.getElementById("root");
+  if (root) root.removeAttribute("style");
+  if (!offlineResumeTimer) {
+    offlineResumeTimer = setInterval(function () {
+      if (_logoutInProgress || !isOffline()) {
+        clearInterval(offlineResumeTimer);
+        offlineResumeTimer = null;
+        if (!_logoutInProgress) bootstrapAuth();
+      }
+    }, 3500);
+  }
+  return true;
+}
+
 function bootstrapAuth() {
   try {
     var cu = _cogPool.getCurrentUser();
     if (!cu) { handleAuthUser(null); return; }
+    if (resumeLocalAccount(cu)) return;
     cu.getSession(function (err, session) {
-      /* Any error here (no cached session, refresh revoked, pool
-         unreachable with nothing cached) reads as signed out — never as
-         a bypass. */
-      if (err || !session) { handleAuthUser(null); return; }
+      if (_logoutInProgress || _cogPool.getCurrentUser()?.getUsername() !== cu.getUsername()) return;
+      /* A disconnected device can resume its local profile. A rejected online session goes to sign-in. */
+      if (err || !session) {
+        if (!resumeLocalAccount(cu)) handleAuthUser(null);
+        return;
+      }
       _cogUser = cu;
       handleAuthUser(wrapCogUser(cu, session));
     });

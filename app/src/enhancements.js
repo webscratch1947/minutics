@@ -6,6 +6,7 @@ import { getStore } from "./lib/storage.js";
 import { getMessaging, getToken } from "firebase/messaging";
 import { getApps } from "firebase/app";
 import { ltAlert, ltAsk } from "./ui_dialog.js";
+import { isOffline } from "./lib/connectivity.js";
 
 (function () {
   "use strict";
@@ -499,6 +500,7 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
     return p === "basic" || p === "yearly";
   }
   function cancelSubscription() {
+    if (isOffline()) { ltAlert("No internet connection. Connect to manage your subscription."); return; }
     /* The plan lives on this device AND in the AWS ledger. Cancellation
        returns this device to free immediately and settles the ledger too
        (so the admin panel and any future restore agree). */
@@ -4317,6 +4319,17 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
     });
   }
 
+  function showGramOffline() {
+    ltAlert("No internet connection. Connect to open Knowledge Gram.", "Knowledge Gram");
+  }
+
+  window.addEventListener("offline", function () {
+    if (activeOverlay && activeOverlay.classList.contains("lt-gram-mode")) {
+      closeOverlay();
+      showGramOffline();
+    }
+  });
+
   function renderKnowledgeGram() {
     /* Switch overlay to full-screen black mode */
     activeOverlay.classList.add("lt-gram-mode");
@@ -6304,7 +6317,17 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
     if (tool === "budget")   openOverlay(renderBudget);
     if (tool === "emi")      openOverlay(renderEmi);
     if (tool === "compound") openOverlay(renderCompound);
-    if (tool === "gram")     { gramLoadIds(function () { gramSyncRemote(function () { openOverlay(renderKnowledgeGram); }); }); return; }
+    if (tool === "gram") {
+      if (isOffline()) { showGramOffline(); return; }
+      gramLoadIds(function () {
+        if (isOffline()) { showGramOffline(); return; }
+        gramSyncRemote(function () {
+          if (isOffline()) { showGramOffline(); return; }
+          openOverlay(renderKnowledgeGram);
+        });
+      });
+      return;
+    }
     if (tool === "tasks")    openOverlay(renderTasks);
     if (tool === "routine")  openOverlay(renderRoutine);
     if (tool === "lifevalue") {
@@ -9792,6 +9815,7 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
   };
 
   function showPlansScreen() {
+    if (isOffline()) { ltAlert("No internet connection. Connect to view or manage plans."); return; }
     addStyle3();
     var existing = document.getElementById("lt-plans-modal");
     if (existing) existing.remove();
@@ -9996,6 +10020,7 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
   }
 
   function showDummyCheckoutForPlan(planId) {
+    if (isOffline()) { ltAlert("No internet connection. Connect to make a purchase."); return; }
     /* Real purchase route — Play Billing on Android. Falls through to the
        test-mode dummy flow on web/demo so the product page still works. */
     try {
@@ -10060,6 +10085,7 @@ import { ltAlert, ltAsk } from "./ui_dialog.js";
     modal.addEventListener("click", function (e) { if (!checkoutTap(e)) return; if (e.target === modal) modal.remove(); });
     document.getElementById("lt-checkout-pay-btn").addEventListener("click", function (e) {
       if (!checkoutTap(e)) return;
+      if (isOffline()) { ltAlert("No internet connection. Connect to make a purchase."); return; }
       var body = document.getElementById("lt-checkout-body");
       body.innerHTML = '<div style="text-align:center;padding:30px 0"><div style="width:32px;height:32px;border:3px solid hsl(220 13% 88%);border-top-color:hsl(230 40% 16%);border-radius:50%;margin:0 auto 14px;animation:lt-spin 0.8s linear infinite"></div><p style="color:hsl(220 10% 50%);font-size:13px;margin:0">Processing payment...</p></div>';
       if (!document.getElementById("lt-spin-kf")) {
