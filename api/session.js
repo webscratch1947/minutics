@@ -1,3 +1,4 @@
+import { reservationKey, reservedPlans } from "../lib/reserved-plan.js";
 // Single-device session enforcement — now Cognito + DynamoDB.
 //
 // POST /api/session  (Authorization: Bearer <Cognito ID token>)
@@ -625,6 +626,10 @@ async function handleForgotVerify(body, res) {
    can never be restored onto a device through either read path. A token
    that Google says was renewed simply refreshes its stored expiry. */
 async function effectiveLedgerPlan(item, sub, now) {
+  if (item?.reservedPlanExpiresAt && item.reservedPlanExpiresAt <= now && !item.billingPurchaseToken) {
+    item = { ...item, plan: "free", planSince: item.reservedPlanExpiresAt };
+  }
+
   /* Referral rewards are time-boxed grants stored on the same ledger row.
      They never override a paid Play plan and always expire. */
   if (item && item.referralExpiryAt && Number(item.referralExpiryAt) > now) {
@@ -681,6 +686,36 @@ async function effectiveLedgerPlan(item, sub, now) {
 
 /* Writes a VERIFIED purchase to the ledger. Never called from a client-
    supplied plan string — only from billing-verify after Google confirms. */
+async function redeemReservedPlan(sub, email, now) {
+  const uid = reservationKey(email);
+  if (!uid) return;
+  const db = docClient();
+  const { Item } = await db.send(new GetCommand({ TableName: TABLE, Key: { uid }, ConsistentRead: true }));
+  const plan = Item?.reservedPlan;
+  if (Item?.redeemedAt || !reservedPlans.includes(plan)) return;
+  const expires = plan === "lifetime" ? 0 : now + (plan === "basic" ? 30 : 365) * 86_400_000;
+  try {
+    await db.send(new TransactWriteCommand({ TransactItems: [
+      { Update: {
+        TableName: TABLE, Key: { uid },
+        UpdateExpression: "SET redeemedAt = :now",
+        ConditionExpression: "reservedPlan = :plan AND attribute_not_exists(redeemedAt)",
+        ExpressionAttributeValues: { ":now": now, ":plan": plan },
+      } },
+      { Update: {
+        TableName: TABLE, Key: { uid: sub },
+        UpdateExpression: "SET #p = :plan, planSince = :now, updatedAt = :now, reservedPlanExpiresAt = :expires",
+        ConditionExpression: "attribute_not_exists(deletedAt) AND attribute_not_exists(billingPurchaseToken) AND (attribute_not_exists(#p) OR #p = :free OR reservedPlanExpiresAt BETWEEN :positive AND :now)",
+        ExpressionAttributeNames: { "#p": "plan" },
+        ExpressionAttributeValues: { ":plan": plan, ":now": now, ":expires": expires, ":free": "free", ":positive": 1 },
+      } },
+    ] }));
+  } catch (error) {
+    if (error.name !== "TransactionCanceledException" ||
+        !error.CancellationReasons?.some(reason => reason.Code === "ConditionalCheckFailed")) throw error;
+  }
+}
+
 async function grantVerifiedPlan(sub, email, verified, productId, purchaseToken, now) {
   const PURCHASES_TABLE = process.env.AWS_TABLE_PURCHASES || "MinuticsPurchases";
   const prevRow = await docClient().send(new GetCommand({ TableName: TABLE, Key: { uid: sub } }));
@@ -1275,6 +1310,10 @@ export default async function handler(req, res) {
     }
 
     /* claim: last login wins — this write IS the claim */
+  if (cognitoPayload.email_verified === true) {
+      try { await redeemReservedPlan(sub, email, now); }
+      catch (error) { console.error("Plan reservation redemption failed:", error.name); }
+    }
     const prev = await docClient().send(new GetCommand({ TableName: TABLE, Key: { uid: sub } }));
     const prevDevice = prev.Item && prev.Item.deviceId ? prev.Item.deviceId : "";
     const claimed = !!deviceId && deviceId !== prevDevice;

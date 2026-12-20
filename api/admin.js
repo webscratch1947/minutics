@@ -16,10 +16,11 @@
 
 import crypto from "crypto";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DynamoDBDocumentClient, ScanCommand, UpdateCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
+import { DynamoDBDocumentClient, ScanCommand, UpdateCommand, PutCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
 import { CognitoIdentityProviderClient, ListUsersCommand, AdminDeleteUserCommand } from "@aws-sdk/client-cognito-identity-provider";
 
 import { userLedgerTombstone } from "../lib/user-ledger.js";
+import { reservationKey, reservedPlanPrefix, reservedPlans } from "../lib/reserved-plan.js";
 
 const AUDIT_RETENTION_SECONDS = 180 * 24 * 60 * 60;
 let auditClient;
@@ -344,7 +345,7 @@ async function readData() {
   /* Deleted accounts are tombstoned (uid + deletedAt only) in the users
      table — deletion must never depend on a DeleteItem IAM grant — and
      are filtered HERE so a deleted account can never appear as a user. */
-  const liveLedger = (ledger || []).filter((r) => r && !r.deletedAt);
+  const liveLedger = (ledger || []).filter((r) => r && !r.deletedAt && !String(r.uid || "").startsWith(reservedPlanPrefix));
   const users = mergeUsers(cognitoUsers, liveLedger);
   return { users, purchases, stats: computeStats(users, purchases), warnings };
 }
@@ -372,33 +373,15 @@ async function handleAdminReferral(action, body, session, res) {
       codes.sort((a, b) => b.createdAt - a.createdAt);
       return res.status(200).json({ ok: true, codes });
     }
-    const validCode = action === "referral-create" ? /^[A-Z0-9]{4,8}$/ : /^[A-Z0-9]{4,24}$/;
-    if (!validCode.test(code)) return res.status(400).json({ ok: false, error: "Invalid code. New codes use 4 to 8 letters or numbers." });
-    if (action === "referral-delete") {
-      await db.send(new UpdateCommand({
-        TableName: REFERRAL_CODES_TABLE, Key: { code },
-        UpdateExpression: "SET revokedAt = :now",
-        ConditionExpression: "#kind = :admin AND attribute_not_exists(revokedAt)",
-        ExpressionAttributeNames: { "#kind": "kind" },
-        ExpressionAttributeValues: { ":admin": "admin", ":now": now },
-      }));
-    } else {
-      const { reward, expiresAt } = body;
-      if (!["none", "basic", "yearly", "lifetime", "play-trial"].includes(reward)
-          || !Number.isSafeInteger(expiresAt) || expiresAt <= now) {
-        return res.status(400).json({ ok: false, error: "Choose a reward and an expiry in the future." });
-      }
-      if (reward === "play-trial" && !process.env.PLAY_MONTH_TRIAL_OFFER_ID) {
-        return res.status(503).json({ ok: false, error: "Set PLAY_MONTH_TRIAL_OFFER_ID after activating the one-month Basic offer in Google Play Console." });
-      }
-      await db.send(new PutCommand({
-        TableName: REFERRAL_CODES_TABLE,
-        Item: { code, kind: "admin", reward, expiresAt, createdAt: now },
-        ConditionExpression: "attribute_not_exists(code)",
-      }));
-    }
-    await writeAudit({ event: action === "referral-create" ? "ADMIN_REFERRAL_CREATE" : "ADMIN_REFERRAL_REVOKE",
-      adminEmail: session.email, code, ...(action === "referral-create" ? { reward: body.reward } : {}) });
+    if (!/^[A-Z0-9]{4,24}$/.test(code)) return res.status(400).json({ ok: false, error: "Invalid code." });
+    await db.send(new UpdateCommand({
+      TableName: REFERRAL_CODES_TABLE, Key: { code },
+      UpdateExpression: "SET revokedAt = :now",
+      ConditionExpression: "#kind = :admin AND attribute_not_exists(revokedAt)",
+      ExpressionAttributeNames: { "#kind": "kind" },
+      ExpressionAttributeValues: { ":admin": "admin", ":now": now },
+    }));
+    await writeAudit({ event: "ADMIN_REFERRAL_REVOKE", adminEmail: session.email, code });
     return res.status(200).json({ ok: true });
   } catch (error) {
     if (error.name === "ConditionalCheckFailedException") {
@@ -463,7 +446,7 @@ export default async function handler(req, res) {
       return;
     }
 
-    if (["referral-list", "referral-create", "referral-delete"].includes(action)) {
+    if (["referral-list", "referral-delete"].includes(action)) {
       const session = sessionFrom(req);
       if (!session) return res.status(401).json({ ok: false, error: "Session expired." });
       return handleAdminReferral(action, body, session, res);
@@ -497,6 +480,29 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true });
       } catch (error) {
         return res.status(503).json({ ok: false, error: "Could not grant Minu points." });
+      }
+    }
+    if (action === "reserve-plan") {
+      const session = sessionFrom(req);
+      if (!session) return res.status(401).json({ ok: false, error: "Not signed in" });
+      const uid = reservationKey(body.email);
+      const plan = body.plan;
+      if (!uid || !reservedPlans.includes(plan)) return res.status(400).json({ ok: false, error: "Enter a valid email and select a plan." });
+      const table = process.env.MINUTICS_USERS_TABLE || process.env.AWS_TABLE || "MinuticsUsers";
+      try {
+        const db = DynamoDBDocumentClient.from(new DynamoDBClient({ region: process.env.AWS_REGION || "ap-south-1" }));
+        await db.send(new PutCommand({
+          TableName: table, Item: { uid, reservedPlan: plan, reservedAt: Date.now() },
+          ConditionExpression: "attribute_not_exists(uid)",
+        }));
+        await writeAudit({ event: "ADMIN_RESERVE_PLAN", adminEmail: session.email, uid, plan });
+        return res.status(200).json({ ok: true });
+      } catch (error) {
+        if (error.name === "ConditionalCheckFailedException") {
+          return res.status(409).json({ ok: false, error: "A plan has already been reserved for this email." });
+        }
+        console.error("Plan reservation failed:", error.name);
+        return res.status(503).json({ ok: false, error: "Could not reserve the plan." });
       }
     }
     if (action === "give-plan" || action === "remove-plan") {
@@ -533,7 +539,7 @@ export default async function handler(req, res) {
           Key: { uid },
           // `plan` is a DynamoDB reserved word → always aliased (#p).
           UpdateExpression: "SET #p = :plan, planSince = :t, updatedAt = :t, email = if_not_exists(email, :e)" +
-            (removing ? " REMOVE planStatus" : ""),
+            (removing ? " REMOVE planStatus, reservedPlanExpiresAt" : " REMOVE reservedPlanExpiresAt"),
           ConditionExpression: "attribute_not_exists(primaryUid) AND attribute_not_exists(deletedAt)" +
             (removing ? " AND #p IN (:basic, :yearly, :lifetime, :pro) AND (attribute_not_exists(billingPurchaseToken) OR billingPurchaseToken = :empty)" : ""),
           ExpressionAttributeNames: { "#p": "plan" },
@@ -570,7 +576,7 @@ export default async function handler(req, res) {
       const region = process.env.AWS_REGION || "ap-south-1";
       const pool = new CognitoIdentityProviderClient({ region });
       const db = DynamoDBDocumentClient.from(new DynamoDBClient({ region }));
-      let deleted = 0;
+      const deleted = [];
       try {
         const accounts = (await listCognitoUsers(Infinity)).filter(user => user.email.trim().toLowerCase() === email);
         if (!isDuplicatePair(accounts) || !accounts.some(user => user.sub === body.uid)) {
@@ -579,14 +585,24 @@ export default async function handler(req, res) {
         const [main, duplicate] = accounts.sort((a, b) => a.createdAt - b.createdAt);
         for (const account of [duplicate, main]) {
           await pool.send(new AdminDeleteUserCommand({ UserPoolId: USER_POOL_ID, Username: account.username }));
-          deleted++;
-          await db.send(new UpdateCommand(userLedgerTombstone(process.env.AWS_TABLE, account.sub, Date.now())));
+          deleted.push(account);
+        }
+        const deletedAt = Date.now();
+        await db.send(new TransactWriteCommand({ TransactItems: [
+          { Update: userLedgerTombstone(process.env.AWS_TABLE, duplicate.sub, deletedAt, true, main.sub) },
+          { Update: userLedgerTombstone(process.env.AWS_TABLE, main.sub, deletedAt, true, duplicate.sub) },
+        ] }));
+        for (const account of deleted) {
           await writeAudit({ event: "ADMIN_USER_TOMBSTONE", status: "SUCCESS", adminEmail: session.email, uid: account.sub });
         }
         return res.status(200).json({ ok: true });
       } catch (error) {
-        console.error("delete-account-pair failed", error.name, deleted);
-        return res.status(502).json({ ok: false, error: deleted
+        console.error("delete-account-pair failed", error.name, deleted.length);
+        await Promise.allSettled(deleted.map(account => db.send(new UpdateCommand(
+          userLedgerTombstone(process.env.AWS_TABLE, account.sub, Date.now(), true,
+            deleted.find(other => other !== account)?.sub),
+        ))));
+        return res.status(502).json({ ok: false, error: deleted.length
           ? "Deletion partially completed. Refresh Admin and check the remaining account before retrying."
           : "Could not delete the accounts." });
       }
@@ -628,7 +644,7 @@ export default async function handler(req, res) {
            permission the server key already runs constantly (claim /
            plan / heartbeat), so deletion can never be blocked by IAM.
            readData() hides deletedAt rows immediately. */
-        await client.send(new UpdateCommand(userLedgerTombstone(usersTable, uid, Date.now())));
+        await client.send(new UpdateCommand(userLedgerTombstone(usersTable, uid, Date.now(), true)));
       } catch (e) {
         console.error("delete-account: ledger clear failed:", e && e.name, e && e.message);
         await writeAudit({ event: "ADMIN_USER_TOMBSTONE", status: "PARTIAL", stage: "ledger", adminEmail: session.email, uid });

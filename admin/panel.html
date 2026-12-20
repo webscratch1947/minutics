@@ -110,11 +110,11 @@
   .give-btn{border-color:rgba(191,138,45,.55); color:var(--brass-deep)}
   .give-btn:hover{border-color:var(--brass); color:var(--brass-deep); background:rgba(191,138,45,.08)}
   .row-del{
-    background:transparent; border:none; color:var(--ink-faint); font-family:var(--mono);
-    font-size:9.5px; letter-spacing:.12em; text-transform:uppercase; cursor:pointer;
-    padding:4px 9px; border-radius:999px; transition:color .2s ease, background .2s ease;
+    background:#fff1ed; border:1px solid #d6a098; color:#8a3025;
+    font-size:13px; font-weight:650; cursor:pointer; margin-right:6px;
+    padding:8px 12px; border-radius:999px; transition:background .2s ease;
   }
-  .row-del:hover{color:var(--rust); background:rgba(156,75,52,.08)}
+  .row-del:hover{background:#f9ded8}
 
   /* ── give subscription modal ── */
   .modal-back{
@@ -283,19 +283,7 @@
     </section>
 
     <section class="panel">
-      <div class="panel-head"><h2>Referral codes</h2></div>
-      <form id="referralForm" class="head-tools" style="padding:0 16px 14px;flex-wrap:wrap">
-        <label>Code <input name="code" pattern="[A-Za-z0-9]{4,8}" maxlength="8" autocapitalize="characters" placeholder="4–8 letters or numbers" required></label>
-        <label>Reward <select name="reward">
-          <option value="none">No reward</option>
-          <option value="basic">Basic gift</option>
-          <option value="yearly">1 Year gift</option>
-          <option value="lifetime">Lifetime gift</option>
-          <option value="play-trial">1 month free, then auto-renews on Google Play</option>
-        </select></label>
-        <label>Expires <input type="datetime-local" name="expiry" required></label>
-        <button class="btn-ghost" type="submit">Create code</button>
-      </form>
+      <div class="panel-head"><h2>Legacy subscription codes</h2></div>
       <p id="referralStatus" class="empty" role="status"></p>
       <div class="tablewrap"><table>
         <thead><tr><th>Code</th><th>Reward</th><th>Expires</th><th></th></tr></thead>
@@ -311,6 +299,19 @@
           <button class="btn-ghost give-btn" id="giveBtn" type="button">＋ Give subscription</button>
         </div>
       </div>
+      <details style="margin:12px 16px">
+        <summary style="cursor:pointer;font-weight:600">Reserve a subscription for an email</summary>
+        <form id="reservePlanForm" class="head-tools" style="margin-top:10px">
+          <label>Email <input name="email" type="email" maxlength="254" required></label>
+          <label>Plan <select name="plan">
+            <option value="basic">Basic (30 days)</option>
+            <option value="yearly">Yearly (365 days)</option>
+            <option value="lifetime">Lifetime</option>
+          </select></label>
+          <button class="btn-ghost give-btn" type="submit">Reserve plan</button>
+          <span id="reservePlanStatus" role="status"></span>
+        </form>
+      </details>
       <div class="tablewrap" id="usersWrap">
         <table>
           <thead><tr><th>Email</th><th>Joined</th><th>Last active</th><th>Plan</th><th>Status</th><th>Personal referral code</th><th>UID</th><th></th></tr></thead>
@@ -434,10 +435,8 @@
       if (!deadline || sessionDeadline !== deadline) return;
       var body = $("referralBody");
       body.replaceChildren();
-      var options = $("referralForm").elements.reward.options;
       result.codes.forEach(function (item) {
         var row = document.createElement("tr");
-        var reward = Array.from(options).find(function (option) { return option.value === item.reward; });
         var actions = td("");
         var remove = document.createElement("button");
         remove.className = "btn-ghost";
@@ -451,28 +450,13 @@
           catch (error) { $("referralStatus").textContent = error.message; remove.disabled = false; }
         });
         actions.append(remove);
-        row.append(td(item.code), td(reward?.text || item.reward),
+        row.append(td(item.code), td(item.reward),
           td(fmtDate(item.expiresAt) + (item.expiresAt <= Date.now() ? " (expired)" : "")), actions);
         body.append(row);
       });
       $("referralStatus").textContent = result.codes.length ? "" : "No referral codes yet.";
     } catch (error) { $("referralStatus").textContent = error.message; }
   }
-
-  $("referralForm").addEventListener("submit", async function (event) {
-    event.preventDefault();
-    var fields = event.currentTarget.elements;
-    var button = event.submitter;
-    button.disabled = true;
-    try {
-      await referralAction("referral-create", {
-        code: fields.code.value, reward: fields.reward.value, expiresAt: new Date(fields.expiry.value).getTime()
-      });
-      event.target.reset();
-      await loadReferralCodes();
-    } catch (error) { $("referralStatus").textContent = error.message; }
-    finally { button.disabled = false; }
-  });
 
   /* ── formatting (textContent only — never innerHTML) ── */
   function fmtDate(v) {
@@ -793,6 +777,24 @@
   }
 
   $("giveBtn").addEventListener("click", openGiveModal);
+  $("reservePlanForm").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    var form = event.currentTarget, button = form.querySelector("button"), status = $("reservePlanStatus");
+    if (button.disabled) return;
+    button.disabled = true;
+    status.textContent = "";
+    try {
+      var result = await call("", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "reserve-plan", email: form.elements.email.value, plan: form.elements.plan.value })
+      });
+      if (result.status === 401) return showLogin();
+      if (!result.body?.ok) throw new Error(result.body?.error || "Could not reserve the plan.");
+      status.textContent = "Reserved. Apply it by signing in with this verified email.";
+      form.reset();
+    } catch (error) { status.textContent = error.message; }
+    finally { button.disabled = false; }
+  });
   $("giveUserSearch").addEventListener("input", renderGiveAccounts);
   $("giveCancel").addEventListener("click", function () { if (!givingPlan) closeGiveModal(); });
   $("giveModal").addEventListener("click", function (ev) { if (!givingPlan && ev.target === $("giveModal")) closeGiveModal(); });
