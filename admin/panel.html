@@ -93,6 +93,7 @@
   }
   .top-actions{display:flex; align-items:center; gap:12px; flex-wrap:wrap; justify-content:flex-end}
   #updated{font-size:11px; color:var(--ink-faint); letter-spacing:.05em}
+  #sessionCountdown{font-size:12px; color:var(--ink); white-space:nowrap; font-variant-numeric:tabular-nums}
   .btn-ghost{
     background:transparent; border:1px solid var(--hairline-2); color:var(--ink-soft);
     font-size:13px; font-weight:600; border-radius:999px; padding:9px 16px; cursor:pointer;
@@ -251,7 +252,7 @@
       <div class="err" id="loginError" hidden></div>
       <button class="primary" id="loginBtn" type="submit">Open the panel</button>
     </form>
-    <div class="login-foot">Session stays open for 7 days</div>
+    <div class="login-foot">Sessions expire 10 minutes after sign-in</div>
   </div>
 </div>
 
@@ -265,6 +266,7 @@
     </div>
     <div class="top-actions">
       <span id="updated" class="mono"></span>
+      <span id="sessionCountdown" class="mono" role="timer"></span>
       <button class="btn-solid" id="refreshBtn" type="button">↻ Refresh</button>
       <button class="btn-ghost" id="logoutBtn" type="button">Log out</button>
     </div>
@@ -281,6 +283,27 @@
     </section>
 
     <section class="panel">
+      <div class="panel-head"><h2>Referral codes</h2></div>
+      <form id="referralForm" class="head-tools" style="padding:0 16px 14px;flex-wrap:wrap">
+        <label>Code <input name="code" pattern="[A-Za-z0-9]{4,8}" maxlength="8" autocapitalize="characters" placeholder="4–8 letters or numbers" required></label>
+        <label>Reward <select name="reward">
+          <option value="none">No reward</option>
+          <option value="basic">Basic gift</option>
+          <option value="yearly">1 Year gift</option>
+          <option value="lifetime">Lifetime gift</option>
+          <option value="play-trial">1 month free, then auto-renews on Google Play</option>
+        </select></label>
+        <label>Expires <input type="datetime-local" name="expiry" required></label>
+        <button class="btn-ghost" type="submit">Create code</button>
+      </form>
+      <p id="referralStatus" class="empty" role="status"></p>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Code</th><th>Reward</th><th>Expires</th><th></th></tr></thead>
+        <tbody id="referralBody"></tbody>
+      </table></div>
+    </section>
+
+    <section class="panel">
       <div class="panel-head">
         <h2>Users <span class="count" id="usersCount"></span></h2>
         <div class="head-tools">
@@ -290,7 +313,7 @@
       </div>
       <div class="tablewrap" id="usersWrap">
         <table>
-          <thead><tr><th>Email</th><th>Joined</th><th>Last active</th><th>Plan</th><th>Status</th><th>UID</th><th></th></tr></thead>
+          <thead><tr><th>Email</th><th>Joined</th><th>Last active</th><th>Plan</th><th>Status</th><th>Personal referral code</th><th>UID</th><th></th></tr></thead>
           <tbody id="usersBody"></tbody>
         </table>
       </div>
@@ -310,7 +333,7 @@
       <p class="empty" id="purchasesEmpty" hidden>No purchases recorded yet.</p>
     </section>
 
-    <div class="foot">Ledger read live from AWS · Session expires after 7 days</div>
+    <div class="foot">Ledger read live from AWS · Sessions expire after 10 minutes</div>
   </main>
 </div>
 
@@ -326,9 +349,9 @@
     <p id="giveSelection" role="status">Select an account to continue.</p>
     <label class="field"><span>Subscription</span>
       <select id="givePlan">
-        <option value="basic">Basic — $1 / month</option>
-        <option value="yearly">1 Year — $9 / year</option>
-        <option value="lifetime">Lifetime — $99 one time</option>
+        <option value="basic">Basic (1 month)</option>
+        <option value="yearly">1 Year</option>
+        <option value="lifetime">Lifetime</option>
       </select>
     </label>
     <div class="err" id="giveError" hidden></div>
@@ -346,6 +369,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var loginView = $("loginView"), dashView = $("dashView");
   var rows = { users: [], purchases: [] };
+  var sessionDeadline = 0, sessionTimer;
 
   function show(el, on) { if (on) el.removeAttribute("hidden"); else el.setAttribute("hidden", ""); }
 
@@ -353,16 +377,102 @@
     var res = await fetch(API + (query || ""), opts || {});
     var body = null;
     try { body = await res.json(); } catch (e) { body = null; }
+    if (res.status === 401 && sessionDeadline) showLogin("Session expired. Sign in again.");
     return { status: res.status, body: body };
   }
 
   function showLogin(msg) {
+    clearInterval(sessionTimer);
+    sessionDeadline = 0;
+    rows = { users: [], purchases: [] };
+    ["usersBody", "purchasesBody", "referralBody", "giveUserList"].forEach(function (id) {
+      $(id).replaceChildren();
+    });
+    closeGiveModal();
     show(loginView, true); show(dashView, false);
     var err = $("loginError");
     if (msg) { err.textContent = msg; show(err, true); } else { show(err, false); }
   }
 
-  function showDash() { show(loginView, false); show(dashView, true); }
+  function showDash(session) {
+    clearInterval(sessionTimer);
+    var remaining = session.expiresAt - session.serverNow;
+    if (!(remaining > 0)) { showLogin("Session expired. Sign in again."); return; }
+    sessionDeadline = Date.now() + Math.min(remaining, 600000);
+    checkAdminExpiry();
+    sessionTimer = setInterval(checkAdminExpiry, 250);
+    show(loginView, false); show(dashView, true);
+  }
+
+  function checkAdminExpiry() {
+    if (!sessionDeadline) return;
+    var seconds = Math.ceil((sessionDeadline - Date.now()) / 1000);
+    if (seconds <= 0) {
+      showLogin("Session expired. Sign in again.");
+      return;
+    }
+    var label = "Logs out in " + Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+    if ($("sessionCountdown").textContent !== label) $("sessionCountdown").textContent = label;
+  }
+  document.addEventListener("visibilitychange", checkAdminExpiry);
+  window.addEventListener("pageshow", checkAdminExpiry);
+  window.addEventListener("focus", checkAdminExpiry);
+
+  async function referralAction(action, extra) {
+    var result = await call("", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(Object.assign({ action: action }, extra))
+    });
+    if (!result.body || !result.body.ok) throw new Error(result.body?.error || "Could not access referral codes.");
+    return result.body;
+  }
+
+  async function loadReferralCodes() {
+    var deadline = sessionDeadline;
+    try {
+      var result = await referralAction("referral-list");
+      if (!deadline || sessionDeadline !== deadline) return;
+      var body = $("referralBody");
+      body.replaceChildren();
+      var options = $("referralForm").elements.reward.options;
+      result.codes.forEach(function (item) {
+        var row = document.createElement("tr");
+        var reward = Array.from(options).find(function (option) { return option.value === item.reward; });
+        var actions = td("");
+        var remove = document.createElement("button");
+        remove.className = "btn-ghost";
+        remove.type = "button";
+        remove.textContent = "Delete";
+        remove.setAttribute("aria-label", "Delete code " + item.code);
+        remove.addEventListener("click", async function () {
+          if (!window.confirm("Delete referral code " + item.code + "? Already redeemed rewards stay active.")) return;
+          remove.disabled = true;
+          try { await referralAction("referral-delete", { code: item.code }); await loadReferralCodes(); }
+          catch (error) { $("referralStatus").textContent = error.message; remove.disabled = false; }
+        });
+        actions.append(remove);
+        row.append(td(item.code), td(reward?.text || item.reward),
+          td(fmtDate(item.expiresAt) + (item.expiresAt <= Date.now() ? " (expired)" : "")), actions);
+        body.append(row);
+      });
+      $("referralStatus").textContent = result.codes.length ? "" : "No referral codes yet.";
+    } catch (error) { $("referralStatus").textContent = error.message; }
+  }
+
+  $("referralForm").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    var fields = event.currentTarget.elements;
+    var button = event.submitter;
+    button.disabled = true;
+    try {
+      await referralAction("referral-create", {
+        code: fields.code.value, reward: fields.reward.value, expiresAt: new Date(fields.expiry.value).getTime()
+      });
+      event.target.reset();
+      await loadReferralCodes();
+    } catch (error) { $("referralStatus").textContent = error.message; }
+    finally { button.disabled = false; }
+  });
 
   /* ── formatting (textContent only — never innerHTML) ── */
   function fmtDate(v) {
@@ -425,8 +535,8 @@
     $("statUsers").textContent = Number(stats.totalUsers || 0).toLocaleString();
     $("statPlans").textContent = Number(stats.activePlans || 0).toLocaleString();
     $("statPurchases").textContent = Number(stats.purchases || 0).toLocaleString();
-    var rev = Number(stats.revenue || 0);
-    $("statRevenue").textContent = rev.toLocaleString(undefined, { maximumFractionDigits: 2 });
+    $("statRevenue").textContent = Object.entries(stats.revenueByCurrency || {})
+      .map(function ([currency, amount]) { return fmtMoney({ currency: currency, amount: amount }); }).join(" · ") || "—";
   }
 
   function renderWarnings(list, isError) {
@@ -446,7 +556,8 @@
       if (!u || typeof u !== "object") return;
       var email = String(u.email || u.username || "—");
       var uid = String(u.uid || u.sub || u.id || "");
-      if (q && email.toLowerCase().indexOf(q) === -1 && uid.toLowerCase().indexOf(q) === -1) return;
+      var referralCode = typeof u.referralCode === "string" ? u.referralCode : "";
+      if (q && ![email, uid, referralCode].some(function (value) { return value.toLowerCase().includes(q); })) return;
       shown++;
       var tr = document.createElement("tr");
       tr.appendChild(td(email, "email"));
@@ -456,6 +567,7 @@
       tr.appendChild(chip(plan || "free", planKind(plan, u.planStatus)));
       var status = String(u.planStatus || (plan && planKind(plan) === "on" ? "active" : ""));
       tr.appendChild(chip(status || "—", status ? planKind(plan, status) : ""));
+      tr.appendChild(td(referralCode || "—", "uid"));
       tr.appendChild(td(shortUid(uid), "uid"));
       var act = document.createElement("td");
       var del = document.createElement("button");
@@ -464,6 +576,56 @@
       del.textContent = "Delete";
       del.addEventListener("click", function () { confirmDeleteAccount(uid, email); });
       act.appendChild(del);
+      if (u.canDeletePair) {
+        var deletePair = document.createElement("button");
+        deletePair.className = "row-del";
+        deletePair.type = "button";
+        deletePair.textContent = "Delete both accounts";
+        deletePair.addEventListener("click", function () { confirmDeleteAccount(uid, email, true); });
+        act.appendChild(deletePair);
+      }
+      if (uid) {
+        if (["basic", "yearly", "lifetime", "pro"].includes(plan.toLowerCase()) && !u.billingPurchaseToken) {
+          var removePlan = document.createElement("button");
+          removePlan.className = "btn-ghost";
+          removePlan.type = "button";
+          removePlan.textContent = "Remove subscription";
+          removePlan.addEventListener("click", async function () {
+            if (!window.confirm("Remove the subscription for " + email + "?")) return;
+            removePlan.disabled = true;
+            try {
+              var result = await call("", { method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ action: "remove-plan", uid: uid, email: email }) });
+              if (result.status === 401) return showLogin();
+              if (!result.body?.ok) throw new Error(result.body?.error || "Could not remove the subscription.");
+              u.plan = "free";
+              u.planStatus = "";
+              renderUsers();
+            } catch (error) { window.alert(error.message); }
+            finally { removePlan.disabled = false; }
+          });
+          act.appendChild(removePlan);
+        }
+        var grant = document.createElement("button");
+        grant.className = "btn-ghost";
+        grant.type = "button";
+        grant.textContent = "Adjust Minu points";
+        grant.addEventListener("click", async function () {
+          var input = window.prompt("Minu points for " + email + ". Enter a positive number to add points or a negative number to remove points", "");
+          if (input === null || !/^-?[1-9]\d{0,4}$/.test(input.trim()) || Math.abs(Number(input)) > 10000) return;
+          grant.disabled = true;
+          try {
+            var result = await call("", { method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: "give-minu-points", uid: uid, points: Number(input) }) });
+            if (result.status === 401) return showLogin();
+            if (!result.body?.ok) throw new Error(result.body?.error || "Could not adjust points.");
+            grant.textContent = "Points adjusted";
+          } catch (error) {
+            window.alert(error.message);
+          } finally { grant.disabled = false; }
+        });
+        act.appendChild(grant);
+      }
       tr.appendChild(act);
       body.appendChild(tr);
     });
@@ -546,7 +708,8 @@
       });
       if (r.status === 200 && r.body && r.body.ok) {
         $("password").value = "";
-        showDash();
+        showDash(r.body);
+        loadReferralCodes();
         await loadData();
       } else {
         err.textContent = (r.body && r.body.error) || "Wrong email or password.";
@@ -672,24 +835,30 @@
   });
 
   /* ── delete account ── */
-  function confirmDeleteAccount(uid, email) {
+  function confirmDeleteAccount(uid, email, pair) {
     var msg = "Delete " + email + " permanently?\n\n" +
       "• They can never sign in again\n" +
       "• Their row leaves Users and the plans count\n" +
       "• Purchase records stay — sales history is never deleted\n\n" +
       "This cannot be undone.";
-    if (!window.confirm(msg)) return;
+    var confirmation;
+    if (pair) {
+      email = email.trim().toLowerCase();
+      confirmation = window.prompt("Permanently delete both Minutics accounts for this email? This removes both sign-ins and their account records. Type " + email + " to confirm.");
+      if (confirmation !== email) return;
+    } else if (!window.confirm(msg)) return;
     call("", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "delete-account", uid: uid })
+      body: JSON.stringify(pair ? { action: "delete-account-pair", uid: uid, email: email, confirmation: confirmation } : { action: "delete-account", uid: uid })
     }).then(function (r) {
       if (r.status === 401) { showLogin(); return; }
       if (r.status === 200 && r.body && r.body.ok) {
-        window.alert(r.body.warning ? "Deleted, with a note:\n" + r.body.warning : "Account deleted.");
+        window.alert(r.body.warning ? "Deleted, with a note:\n" + r.body.warning : (pair ? "Both accounts deleted." : "Account deleted."));
         loadData({ silent: true });
       } else {
         window.alert((r.body && r.body.error) || "Could not delete the account.");
+        if (pair) loadData({ silent: true });
       }
     }).catch(function () { window.alert("The server could not be reached."); });
   }
@@ -698,7 +867,7 @@
   (async function boot() {
     try {
       var r = await call("?action=state");
-      if (r.body && r.body.authed) { showDash(); await loadData({ silent: true }); return; }
+      if (r.body && r.body.authed) { showDash(r.body); loadReferralCodes(); await loadData({ silent: true }); return; }
     } catch (e) {}
     showLogin();
   })();

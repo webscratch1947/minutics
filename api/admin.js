@@ -12,7 +12,7 @@
 //   - Allowed emails come from ADMIN_EMAILS, password from ADMIN_PASSWORD.
 //   - Passwords are compared in constant time; failures get a short delay.
 //   - Sessions are HMAC-signed cookies (ADMIN_SESSION_SECRET) — stateless,
-//     tamper-proof, 7-day expiry. The secret never leaves the server.
+//     tamper-proof, 10-minute expiry. The secret never leaves the server.
 
 import crypto from "crypto";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
@@ -46,7 +46,8 @@ async function writeAudit(event) {
 
 const ADMIN_HOST = "admin.minutics.com";
 const COOKIE_NAME = "lt_admin_session";
-const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const SESSION_TTL_MS = 10 * 60 * 1000;
+const REFERRAL_CODES_TABLE = process.env.MINUTICS_REFERRAL_CODES_TABLE || "MinuticsReferralCodes";
 const DATA_CAP = 1000; // rows per table the panel will ever load
 
 /* ── small helpers ─────────────────────────────────────────────────── */
@@ -95,7 +96,8 @@ function b64url(str) {
 
 function makeToken(email) {
   const secret = configuredSecret();
-  const payload = b64url(JSON.stringify({ email, exp: Date.now() + SESSION_TTL_MS }));
+  const issuedAt = Date.now();
+  const payload = b64url(JSON.stringify({ email, issuedAt, exp: issuedAt + SESSION_TTL_MS }));
   const sig = crypto.createHmac("sha256", secret).update(payload).digest("base64url");
   return payload + "." + sig;
 }
@@ -111,7 +113,8 @@ function verifyToken(token) {
     const b = Buffer.from(expected);
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
     const data = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8"));
-    if (!data || typeof data.exp !== "number" || data.exp < Date.now()) return null;
+    if (!data || !Number.isSafeInteger(data.issuedAt) || data.issuedAt > Date.now()
+        || data.exp !== data.issuedAt + SESSION_TTL_MS || data.exp <= Date.now()) return null;
     if (typeof data.email !== "string") return null;
     return data;
   } catch {
@@ -124,7 +127,9 @@ function parseCookies(header) {
   if (!header) return out;
   for (const part of String(header).split(";")) {
     const i = part.indexOf("=");
-    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    if (i > 0) {
+      try { out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim()); } catch {}
+    }
   }
   return out;
 }
@@ -195,6 +200,7 @@ function mapCognitoUser(u) {
     sub: attr("sub") || u.Username || "",
     username: u.Username || "",
     email: emailAttr || (/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(u.Username || "") ? u.Username : ""),
+    verifiedEmail: attr("email_verified") === "true" && Boolean(emailAttr),
     status: u.UserStatus || "",
     enabled: u.Enabled !== false,
     createdAt: u.UserCreateDate ? new Date(u.UserCreateDate).getTime() : "",
@@ -227,17 +233,18 @@ function mergeUsers(cognitoUsers, ledger) {
   for (const row of ledger || []) {
     if (!row || typeof row !== "object") continue;
     const sub = String(row.sub || row.pk || row.uid || "");
-    const email = String(row.email || "").toLowerCase();
     if (sub) byKey.set("sub:" + sub, row);
-    if (email) byKey.set("email:" + email, row);
   }
   const users = [];
   const matched = new Set();
+  const isLinkedSecondary = (row, uid) => Boolean(row.primaryUid &&
+    byKey.get("sub:" + row.primaryUid)?.pairedUid === uid);
   for (const c of cognitoUsers || []) {
-    const row = byKey.get("sub:" + c.sub) || byKey.get("email:" + String(c.email || "").toLowerCase()) || {};
+    const row = byKey.get("sub:" + c.sub) || {};
     /* Ledger rows carry the id as `uid` — match on it too or the SAME
        account shows up twice (once from Cognito, once appended raw). */
     if (row && (row.sub || row.pk || row.uid)) matched.add(row);
+    if (isLinkedSecondary(row, c.sub)) continue;
     users.push(Object.assign({}, row, c, {
       sub: c.sub || row.sub || row.pk || row.uid || "",
       email: c.email || row.email || "",
@@ -248,9 +255,37 @@ function mergeUsers(cognitoUsers, ledger) {
   }
   for (const row of ledger || []) {
     if (matched.has(row)) continue;
+    if (isLinkedSecondary(row, row.sub || row.pk || row.uid)) continue;
     users.push(Object.assign({}, row, { sub: row.sub || row.pk || row.uid || "" }));
   }
-  return users;
+  const byEmail = new Map();
+  const withoutEmail = [];
+  const joinedAt = user => new Date(user.createdAt || user.joinedAt || NaN).getTime() || Infinity;
+  for (const user of users) {
+    const email = String(user.email || "").trim().toLowerCase();
+    if (!email) { withoutEmail.push(user); continue; }
+    const current = byEmail.get(email);
+    if (!current || joinedAt(user) < joinedAt(current) ||
+        (joinedAt(user) === joinedAt(current) && user.sub < current.sub)) byEmail.set(email, user);
+  }
+  const pairCounts = new Map();
+  for (const account of cognitoUsers || []) {
+    const email = String(account.email || "").trim().toLowerCase();
+    if (!email) continue;
+    const group = pairCounts.get(email) || [];
+    group.push(account);
+    pairCounts.set(email, group);
+  }
+  for (const [email, account] of byEmail) {
+    const group = pairCounts.get(email);
+    if (isDuplicatePair(group) && group.some(member => member.sub === account.sub)) account.canDeletePair = true;
+  }
+  return [...byEmail.values(), ...withoutEmail];
+}
+
+function isDuplicatePair(group) {
+  return group?.length === 2 && group.every(user => user.enabled && user.verifiedEmail) &&
+    group[0].username.startsWith("Google_") !== group[1].username.startsWith("Google_");
 }
 
 function computeStats(users, purchases) {
@@ -259,13 +294,16 @@ function computeStats(users, purchases) {
     (u) => u && u.plan && !FREE.has(String(u.plan).toLowerCase()) &&
       (!u.planStatus || !/expired|cancelled|canceled|inactive|refunded/i.test(String(u.planStatus)))
   ).length;
-  let revenue = 0;
+  const revenueByCurrency = {};
   for (const p of purchases) {
     if (!p || typeof p !== "object") continue;
     const raw = [p.amount, p.price, p.total, p.value].find((v) => typeof v === "number");
-    if (typeof raw === "number") revenue += raw;
+    const currency = typeof p.currency === "string" ? p.currency.toUpperCase() : "";
+    if (Number.isFinite(raw) && /^[A-Z]{3}$/.test(currency)) {
+      revenueByCurrency[currency] = (revenueByCurrency[currency] || 0) + raw;
+    }
   }
-  return { totalUsers: users.length, activePlans: active, purchases: purchases.length, revenue };
+  return { totalUsers: users.length, activePlans: active, purchases: purchases.length, revenueByCurrency };
 }
 
 async function readData() {
@@ -313,6 +351,64 @@ async function readData() {
 
 /* ── handler ───────────────────────────────────────────────────────── */
 
+async function handleAdminReferral(action, body, session, res) {
+  const db = DynamoDBDocumentClient.from(new DynamoDBClient({ region: process.env.AWS_REGION || "ap-south-1" }));
+  const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
+  const now = Date.now();
+  try {
+    if (action === "referral-list") {
+      const codes = [];
+      let start;
+      do {
+        const page = await db.send(new ScanCommand({
+          TableName: REFERRAL_CODES_TABLE, ExclusiveStartKey: start,
+          FilterExpression: "#kind = :admin AND attribute_not_exists(revokedAt)",
+          ExpressionAttributeNames: { "#kind": "kind" },
+          ExpressionAttributeValues: { ":admin": "admin" },
+        }));
+        codes.push(...(page.Items || []));
+        start = page.LastEvaluatedKey;
+      } while (start);
+      codes.sort((a, b) => b.createdAt - a.createdAt);
+      return res.status(200).json({ ok: true, codes });
+    }
+    const validCode = action === "referral-create" ? /^[A-Z0-9]{4,8}$/ : /^[A-Z0-9]{4,24}$/;
+    if (!validCode.test(code)) return res.status(400).json({ ok: false, error: "Invalid code. New codes use 4 to 8 letters or numbers." });
+    if (action === "referral-delete") {
+      await db.send(new UpdateCommand({
+        TableName: REFERRAL_CODES_TABLE, Key: { code },
+        UpdateExpression: "SET revokedAt = :now",
+        ConditionExpression: "#kind = :admin AND attribute_not_exists(revokedAt)",
+        ExpressionAttributeNames: { "#kind": "kind" },
+        ExpressionAttributeValues: { ":admin": "admin", ":now": now },
+      }));
+    } else {
+      const { reward, expiresAt } = body;
+      if (!["none", "basic", "yearly", "lifetime", "play-trial"].includes(reward)
+          || !Number.isSafeInteger(expiresAt) || expiresAt <= now) {
+        return res.status(400).json({ ok: false, error: "Choose a reward and an expiry in the future." });
+      }
+      if (reward === "play-trial" && !process.env.PLAY_MONTH_TRIAL_OFFER_ID) {
+        return res.status(503).json({ ok: false, error: "Set PLAY_MONTH_TRIAL_OFFER_ID after activating the one-month Basic offer in Google Play Console." });
+      }
+      await db.send(new PutCommand({
+        TableName: REFERRAL_CODES_TABLE,
+        Item: { code, kind: "admin", reward, expiresAt, createdAt: now },
+        ConditionExpression: "attribute_not_exists(code)",
+      }));
+    }
+    await writeAudit({ event: action === "referral-create" ? "ADMIN_REFERRAL_CREATE" : "ADMIN_REFERRAL_REVOKE",
+      adminEmail: session.email, code, ...(action === "referral-create" ? { reward: body.reward } : {}) });
+    return res.status(200).json({ ok: true });
+  } catch (error) {
+    if (error.name === "ConditionalCheckFailedException") {
+      return res.status(409).json({ ok: false, error: "The code already exists or is unavailable." });
+    }
+    console.error("admin referral action failed", error.name);
+    return res.status(503).json({ ok: false, error: "Could not access referral codes." });
+  }
+}
+
 export default async function handler(req, res) {
   const host = String((req.headers && req.headers.host) || "").toLowerCase();
   if (host !== ADMIN_HOST) {
@@ -321,6 +417,7 @@ export default async function handler(req, res) {
   }
 
   const query = getQuery(req);
+  res.setHeader("Cache-Control", "no-store");
 
   /* POST — login / logout */
   if (req.method === "POST") {
@@ -360,9 +457,16 @@ export default async function handler(req, res) {
         res.status(401).json({ ok: false, error: "Wrong email or password." });
         return;
       }
-      setSessionCookie(res, makeToken(email));
-      res.status(200).json({ ok: true, email });
+      const token = makeToken(email);
+      setSessionCookie(res, token);
+      res.status(200).json({ ok: true, email, expiresAt: verifyToken(token).exp, serverNow: Date.now() });
       return;
+    }
+
+    if (["referral-list", "referral-create", "referral-delete"].includes(action)) {
+      const session = sessionFrom(req);
+      if (!session) return res.status(401).json({ ok: false, error: "Session expired." });
+      return handleAdminReferral(action, body, session, res);
     }
 
     /* POST — give a subscription to an account (admin session required).
@@ -371,20 +475,45 @@ export default async function handler(req, res) {
        its row created. The plan starts now (planSince = now), so the normal
        expiry math applies, and the person's app picks it up on its next
        check-in because the server plan always wins over a stale local one. */
-    if (action === "give-plan") {
+    if (action === "give-minu-points") {
+      const session = sessionFrom(req);
+      if (!session) return res.status(401).json({ ok: false, error: "Session expired." });
+      const uid = String(body.uid || "");
+      const points = Number(body.points);
+      if (!/^[A-Za-z0-9_-]{8,64}$/.test(uid) || !Number.isInteger(points) || points === 0 || Math.abs(points) > 10000) {
+        return res.status(400).json({ ok: false, error: "Choose an account and enter a nonzero adjustment between −10,000 and 10,000 points." });
+      }
+      const table = process.env.AWS_TABLE;
+      if (!table) return res.status(503).json({ ok: false, error: "AWS is not configured." });
+      try {
+        const client = DynamoDBDocumentClient.from(new DynamoDBClient({ region: process.env.AWS_REGION || "ap-south-1" }));
+        await client.send(new UpdateCommand({
+          TableName: table, Key: { uid },
+          UpdateExpression: "ADD minuGrantedPoints :points",
+          ConditionExpression: "attribute_exists(uid)",
+          ExpressionAttributeValues: { ":points": points },
+        }));
+        await writeAudit({ event: "ADMIN_GIVE_MINU_POINTS", adminEmail: session.email, uid, points });
+        return res.status(200).json({ ok: true });
+      } catch (error) {
+        return res.status(503).json({ ok: false, error: "Could not grant Minu points." });
+      }
+    }
+    if (action === "give-plan" || action === "remove-plan") {
       const session = sessionFrom(req);
       if (!session) {
         res.status(401).json({ ok: false, error: "Not signed in" });
         return;
       }
       const uid = String(body.uid || "").trim();
-      const plan = String(body.plan || "").trim().toLowerCase();
+      const removing = action === "remove-plan";
+      const plan = removing ? "free" : String(body.plan || "").trim().toLowerCase();
       const email = String(body.email || "").trim().toLowerCase();
       if (!/^[A-Za-z0-9_-]{8,64}$/.test(uid)) {
         res.status(400).json({ ok: false, error: "Pick an account to give a subscription to." });
         return;
       }
-      if (!["basic", "yearly", "lifetime"].includes(plan)) {
+      if (!removing && !["basic", "yearly", "lifetime"].includes(plan)) {
         res.status(400).json({ ok: false, error: "Unknown subscription — pick Basic, 1 Year or Lifetime." });
         return;
       }
@@ -403,13 +532,20 @@ export default async function handler(req, res) {
           TableName: usersTable,
           Key: { uid },
           // `plan` is a DynamoDB reserved word → always aliased (#p).
-          UpdateExpression: "SET #p = :plan, planSince = :t, updatedAt = :t, email = if_not_exists(email, :e)",
+          UpdateExpression: "SET #p = :plan, planSince = :t, updatedAt = :t, email = if_not_exists(email, :e)" +
+            (removing ? " REMOVE planStatus" : ""),
+          ConditionExpression: "attribute_not_exists(primaryUid) AND attribute_not_exists(deletedAt)" +
+            (removing ? " AND #p IN (:basic, :yearly, :lifetime, :pro) AND (attribute_not_exists(billingPurchaseToken) OR billingPurchaseToken = :empty)" : ""),
           ExpressionAttributeNames: { "#p": "plan" },
-          ExpressionAttributeValues: { ":plan": plan, ":t": now, ":e": email },
+          ExpressionAttributeValues: { ":plan": plan, ":t": now, ":e": email,
+            ...(removing ? { ":basic": "basic", ":yearly": "yearly", ":lifetime": "lifetime", ":pro": "pro", ":empty": "" } : {}) },
         }));
-        await writeAudit({ event: "ADMIN_GIVE_PLAN", adminEmail: session.email, uid, plan });
+        await writeAudit({ event: removing ? "ADMIN_REMOVE_PLAN" : "ADMIN_GIVE_PLAN", adminEmail: session.email, uid, plan });
         res.status(200).json({ ok: true, uid, plan, planSince: now });
       } catch (e) {
+        if (e?.name === "ConditionalCheckFailedException") {
+          return res.status(409).json({ ok: false, error: removing ? "This account has no removable plan or its plan is managed by Google Play." : "Refresh Admin and select the current account." });
+        }
         console.error("give-plan failed:", e && e.name, e && e.message);
         res.status(500).json({
           ok: false,
@@ -424,6 +560,37 @@ export default async function handler(req, res) {
        success — that's the ghost case (sign-in already deleted outside
        the app, only the ledger row left). Purchase receipts stay: they
        are sales history. */
+    if (action === "delete-account-pair") {
+      const session = sessionFrom(req);
+      if (!session) return res.status(401).json({ ok: false, error: "Not signed in" });
+      const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+      if (!email || body.confirmation !== email || !process.env.AWS_TABLE) {
+        return res.status(400).json({ ok: false, error: "Confirm the email address before deleting both accounts." });
+      }
+      const region = process.env.AWS_REGION || "ap-south-1";
+      const pool = new CognitoIdentityProviderClient({ region });
+      const db = DynamoDBDocumentClient.from(new DynamoDBClient({ region }));
+      let deleted = 0;
+      try {
+        const accounts = (await listCognitoUsers(Infinity)).filter(user => user.email.trim().toLowerCase() === email);
+        if (!isDuplicatePair(accounts) || !accounts.some(user => user.sub === body.uid)) {
+          return res.status(409).json({ ok: false, error: "The duplicate pair changed. Refresh Admin first." });
+        }
+        const [main, duplicate] = accounts.sort((a, b) => a.createdAt - b.createdAt);
+        for (const account of [duplicate, main]) {
+          await pool.send(new AdminDeleteUserCommand({ UserPoolId: USER_POOL_ID, Username: account.username }));
+          deleted++;
+          await db.send(new UpdateCommand(userLedgerTombstone(process.env.AWS_TABLE, account.sub, Date.now())));
+          await writeAudit({ event: "ADMIN_USER_TOMBSTONE", status: "SUCCESS", adminEmail: session.email, uid: account.sub });
+        }
+        return res.status(200).json({ ok: true });
+      } catch (error) {
+        console.error("delete-account-pair failed", error.name, deleted);
+        return res.status(502).json({ ok: false, error: deleted
+          ? "Deletion partially completed. Refresh Admin and check the remaining account before retrying."
+          : "Could not delete the accounts." });
+      }
+    }
     if (action === "delete-account") {
       const session = sessionFrom(req);
       if (!session) {
@@ -490,7 +657,8 @@ export default async function handler(req, res) {
   /* GET — session state (no auth required; never leaks anything) */
   if (query.action === "state") {
     const session = sessionFrom(req);
-    res.status(200).json({ ok: true, authed: Boolean(session), email: session ? session.email : null });
+    res.status(200).json({ ok: true, authed: Boolean(session), email: session?.email ?? null,
+      expiresAt: session?.exp ?? null, serverNow: Date.now() });
     return;
   }
 
