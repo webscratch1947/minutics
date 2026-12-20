@@ -9,7 +9,7 @@
 # heartbeat), and shows the idle-nudge / Time Waste budget notification only
 # when one is actually due — silently ignored otherwise.
 #
-# No secrets required: the endpoint carries the Firebase credentials.
+# CRON_SECRET must match the secret configured for the production API.
 name: bg-notif-ping
 
 on:
@@ -23,8 +23,12 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Ping background checks
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          curl -sS --max-time 30 -X POST "https://app.minutics.com/api/fcm-send" \
+          test -n "$CRON_SECRET"
+          curl -fsS --max-time 30 -X POST "https://app.minutics.com/api/fcm-send" \
+            -H "Authorization: Bearer $CRON_SECRET" \
             -H "Content-Type: application/json" \
             -d '{"topic":"minutics-check"}' \
             -w "\nhttp:%{http_code}\n"
